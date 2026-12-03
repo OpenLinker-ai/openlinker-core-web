@@ -569,6 +569,7 @@ test("directory results retain query/page and distinguish a search miss from an 
         new URL(detail.href).searchParams.get("returnTo"),
         "/skills?tab=packages&q=fixture&page=2",
       );
+      assert.ok(detail.textContent.includes(item.name), "the detail link names its package");
       assert.match(requested, /q=fixture&page=2/);
     },
   );
@@ -1196,4 +1197,33 @@ test("a restricted package that is already shared can still be made private", as
       },
     );
   }
+});
+
+test("each MCP service card links to its client connection as the directory lead promises", async () => {
+  const { resourceSharingMessages } = await import("../src/messages/resource-sharing.ts");
+  globalThis.resourceTestPublicFetch = async () => ({
+    items: [{ id: "svc-1", slug: "event-reader", name: "Event reader", description: "Reads events", connection_mode: "mcp_server", mcp_tool_name: "list_run_events" }],
+    total: 1,
+    page: 1,
+    size: 12,
+  });
+  const element = await ResourceDirectory({ locale: "en", mcp: true, query: "event" });
+  await mount(
+    () => element,
+    {},
+    async (c) => {
+      const connect = [...c.querySelectorAll("a")].find((a) => a.textContent.includes(resourceSharingMessages.en.mcpConnect));
+      assert.ok(connect, "card offers the client connection");
+      const target = new URL(connect.href, "https://fixture.invalid");
+      assert.equal(target.pathname, "/mcps/services/event-reader/connect");
+      const back = new URL(target.searchParams.get("returnTo"), "https://fixture.invalid");
+      assert.equal(back.pathname, "/mcps");
+      assert.equal(back.searchParams.get("q"), "event");
+      const detail = [...c.querySelectorAll("a")].find((a) => new URL(a.href, "https://fixture.invalid").pathname === "/mcps/services/event-reader");
+      assert.ok(detail, "card opens the service");
+      assert.ok(detail.textContent.includes("Event reader"), "the detail link names its service");
+      assert.ok(connect.textContent.includes("Event reader"), "the connection link names its service");
+      assert.equal(c.querySelector("a a"), null, "links are not nested");
+    },
+  );
 });

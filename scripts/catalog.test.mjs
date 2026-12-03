@@ -481,3 +481,48 @@ test("projected skills show their display name", () => {
   assert.equal(skillTitle({ name: "x", display_name: "   " }), "x");
   assert.equal(skillTitle({ name: "x", display_name: 7 }), "x");
 });
+
+test("tool discovery outcomes stay visible and tell permission from service failures apart", async () => {
+  const { mcpDiscoveryOutcome } = await import("../src/lib/catalog.mjs");
+  assert.deepEqual(mcpDiscoveryOutcome({ tools: [{ name: "get_run" }, { name: "list_run_events" }] }), { kind: "found", count: 2 });
+  assert.deepEqual(mcpDiscoveryOutcome({ tools: [] }), { kind: "empty", count: 0 });
+  assert.deepEqual(mcpDiscoveryOutcome({ error: { status: 403, code: "FORBIDDEN" } }), { kind: "forbidden", count: 0 });
+  assert.deepEqual(mcpDiscoveryOutcome({ error: { status: 502, code: "BAD_GATEWAY" } }), { kind: "failed", count: 0 });
+  assert.deepEqual(mcpDiscoveryOutcome({ error: new Error("network") }), { kind: "failed", count: 0 });
+  assert.deepEqual(mcpDiscoveryOutcome({}), { kind: "failed", count: 0 });
+});
+
+test("tool discovery failures keep Core's stage and status in both languages", async () => {
+  const { mcpDiscoveryFailureText, mcpDiscoveryOutcome } = await import("../src/lib/catalog.mjs");
+  const { catalogMessages } = await import("../src/messages/catalog.ts");
+  const failure = (message) => ({ error: { status: 502, code: "MCP_DISCOVERY_FAILED", message } });
+  const http = mcpDiscoveryOutcome(failure("MCP 服务在 initialize 阶段返回 HTTP 401"));
+  assert.deepEqual(http, { kind: "failed", count: 0, reason: { key: "http", stage: "initialize", code: "401" } });
+  assert.deepEqual(
+    mcpDiscoveryOutcome(failure("MCP 服务在 tools/list 阶段返回 JSON-RPC 错误 -32601")).reason,
+    { key: "rpc", stage: "tools/list", code: "-32601" },
+  );
+  assert.deepEqual(
+    mcpDiscoveryOutcome(failure("MCP 服务在 initialize 阶段的响应不符合协议: unexpected content type")).reason,
+    { key: "protocol", stage: "initialize" },
+  );
+  for (const [message, key] of [
+    ["MCP 服务不可达", "unreachable"],
+    ["MCP 服务的消息地址不在 endpoint_url 同源或未通过出站策略", "endpoint"],
+    ["MCP 服务重定向到其他来源，已拒绝", "redirect"],
+    ["MCP 服务响应超时", "timeout"],
+  ]) {
+    assert.deepEqual(mcpDiscoveryOutcome(failure(message)).reason, { key }, message);
+  }
+  assert.equal("reason" in mcpDiscoveryOutcome(failure("a message Core does not send")), false);
+  assert.equal("reason" in mcpDiscoveryOutcome({ error: { status: 502, code: "BAD_GATEWAY", message: "MCP 服务响应超时" } }), false);
+  for (const locale of ["zh", "en"]) {
+    const text = mcpDiscoveryFailureText(http.reason, catalogMessages[locale]);
+    assert.ok(text.includes("initialize") && text.includes("401"), `${locale}: ${text}`);
+    for (const key of ["rpc", "protocol", "unreachable", "endpoint", "redirect", "timeout"]) {
+      const other = mcpDiscoveryFailureText({ key, stage: "initialize", code: "-32601" }, catalogMessages[locale]);
+      assert.ok(other && !other.includes("{"), `${locale} ${key}: ${other}`);
+    }
+  }
+  assert.equal(/\p{Script=Han}/u.test(mcpDiscoveryFailureText(http.reason, catalogMessages.en)), false);
+});

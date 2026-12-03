@@ -69,6 +69,7 @@ export const resourceSharingMessages = {
     referenceInvalid: "引用无效：请使用本实例的固定版本链接及 SHA-256。",
     mcpTitle: "MCP 服务",
     mcpLead: "查看服务能力，复制专属连接配置，在 MCP 客户端中直接调用。",
+    mcpConnect: "客户端连接",
     platform: "OpenLinker 平台 MCP",
     platformHint: "通过一个连接发现 Agent、创建调用并读取运行结果。",
     mcpEmpty: "还没有公开的 MCP 服务",
@@ -187,6 +188,7 @@ export const resourceSharingMessages = {
     mcpTitle: "MCP services",
     mcpLead:
       "Explore a service and copy its dedicated connection configuration for your MCP client.",
+    mcpConnect: "Client connection",
     platform: "OpenLinker platform MCP",
     platformHint:
       "Discover Agents, start calls and read results through one connection.",

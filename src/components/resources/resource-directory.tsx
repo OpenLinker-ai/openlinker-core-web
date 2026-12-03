@@ -5,6 +5,7 @@ import {
   withResourceReturn,
 } from "@/lib/resource-sharing.mjs";
 import { resourceUseMessages } from "@/messages/resource-use";
+import { mcpSectionHref } from "@/lib/resource-journey";
 import { Package, Plug, ArrowUpRight } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -204,15 +205,9 @@ export async function ResourceDirectory({
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {data.items.map((item) => (
-            <Link
+            <div
               key={item.id}
-              href={withResourceReturn(
-                mcp
-                  ? `/mcps/services/${encodeURIComponent(item.slug ?? "")}`
-                  : `/skills/packages/${item.id}`,
-                resourceReturnPath(pageURL(current), mcp),
-              )}
-              className="ol-panel min-w-0 p-6 transition hover:border-[color:var(--ol-primary)]"
+              className="ol-panel relative min-w-0 p-6 transition hover:border-[color:var(--ol-primary)]"
             >
               <div className="mb-5 flex items-center justify-between">
                 {mcp ? <Plug size={23} /> : <Package size={23} />}
@@ -242,11 +237,32 @@ export async function ResourceDirectory({
                     </span>
                   ))}
               </div>
-              <span className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[color:var(--ol-primary)]">
-                {c.detail}
-                <ArrowUpRight size={15} />
-              </span>
-            </Link>
+              <div className="mt-5 flex flex-wrap items-center gap-4">
+                <Link
+                  href={withResourceReturn(
+                    mcp
+                      ? `/mcps/services/${encodeURIComponent(item.slug ?? "")}`
+                      : `/skills/packages/${item.id}`,
+                    resourceReturnPath(pageURL(current), mcp),
+                  )}
+                  className="inline-flex items-center gap-2 text-sm font-bold text-[color:var(--ol-primary)] after:absolute after:inset-0"
+                >
+                  {c.detail}
+                  <span className="sr-only"> {item.name}</span>
+                  <ArrowUpRight size={15} />
+                </Link>
+                {mcp && item.slug && (
+                  <Link
+                    href={mcpSectionHref(item.slug, "connect", pageURL(current))}
+                    className="relative z-10 inline-flex items-center gap-2 text-sm font-bold text-[color:var(--ol-primary)]"
+                  >
+                    <Plug size={15} />
+                    {c.mcpConnect}
+                    <span className="sr-only"> {item.name}</span>
+                  </Link>
+                )}
+              </div>
+            </div>
           ))}
         </div>
       )}

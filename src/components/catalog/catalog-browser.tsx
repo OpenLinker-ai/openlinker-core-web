@@ -18,6 +18,8 @@ import {
   catalogListPath,
   draftErrorKey,
   entryModeKey,
+  mcpDiscoveryFailureText,
+  mcpDiscoveryOutcome,
   importPayload,
   licenseText,
   registrationPayload,
@@ -608,6 +610,12 @@ function ServerPanel({
     credential: "",
   });
   const [tools, setTools] = useState<string[]>([]);
+  const [discovery, setDiscovery] = useState<{
+    kind: "found" | "empty" | "forbidden" | "failed";
+    count: number;
+    message: string;
+  } | null>(null);
+  const [discovering, setDiscovering] = useState(false);
   const [agentId, setAgentId] = useState("");
   const [busy, setBusy] = useState(false);
   const latest = useQuery({
@@ -677,6 +685,8 @@ function ServerPanel({
   );
   const discover = async () => {
     if (!draft.data) return;
+    setDiscovering(true);
+    setDiscovery(null);
     try {
       const res = await fetch<{ tools: { name: string }[] }>(
         "/api/v1/creator/agents/mcp-tools/discover",
@@ -691,10 +701,21 @@ function ServerPanel({
         },
       );
       setTools(res.tools.map((t) => t.name));
+      setDiscovery({ ...mcpDiscoveryOutcome(res), message: "" });
       if (!form.toolName && res.tools[0])
         setForm((f) => ({ ...f, toolName: res.tools[0].name }));
     } catch (error) {
-      toast.error(catalogErrorText(error, locale, copy.failed));
+      setTools([]);
+      const outcome = mcpDiscoveryOutcome({ error });
+      setDiscovery({
+        kind: outcome.kind,
+        count: outcome.count,
+        message: outcome.reason
+          ? mcpDiscoveryFailureText(outcome.reason, copy)
+          : catalogErrorText(error, locale, copy.failed),
+      });
+    } finally {
+      setDiscovering(false);
     }
   };
   const submit = async () => {
@@ -823,10 +844,33 @@ function ServerPanel({
                 className="ol-mini-btn shrink-0"
                 type="button"
                 onClick={discover}
+                disabled={discovering}
               >
-                {copy.discover}
+                {discovering ? copy.discovering : copy.discover}
               </button>
             </div>
+            {discovery && (
+              <p
+                role={discovery.kind === "found" ? "status" : "alert"}
+                className={
+                  discovery.kind === "found"
+                    ? "text-sm text-[color:var(--ol-muted)]"
+                    : "text-sm font-bold text-red-700"
+                }
+              >
+                {discovery.kind === "found" && copy.discoveredTools.replace("{count}", String(discovery.count))}
+                {discovery.kind === "empty" && copy.discoveredNone}
+                {discovery.kind === "forbidden" && (
+                  <>
+                    {copy.discoverForbidden}{" "}
+                    <Link className="underline" href="/publish">
+                      {copy.becomeCreator}
+                    </Link>
+                  </>
+                )}
+                {discovery.kind === "failed" && copy.discoverFailed.replace("{reason}", discovery.message)}
+              </p>
+            )}
             <button className={primaryClass} type="submit" disabled={busy}>
               {busy ? copy.registering : copy.submit}
             </button>

@@ -45,7 +45,7 @@ export function ApiSnippet({
           newIntentComment: "每次新的运行意图只生成一次 key；同一意图的网络重试继续复用它。",
           hint: (
             <>
-              提示：YOUR_TOKEN 是 User Token。前往{" "}
+              提示：示例从环境变量 OPENLINKER_USER_TOKEN 读取 User Token。前往{" "}
               <Link
                 href="/settings/user-tokens"
                 className="font-bold text-[color:var(--ol-primary-dark)] underline-offset-2 hover:underline"
@@ -65,7 +65,7 @@ export function ApiSnippet({
           newIntentComment: "Generate one key for each new run intent, then reuse it for network retries of that same intent.",
           hint: (
             <>
-              Tip: YOUR_TOKEN is a User Token. Open{" "}
+              Tip: The examples read your User Token from OPENLINKER_USER_TOKEN. Open{" "}
               <Link
                 href="/settings/user-tokens"
                 className="font-bold text-[color:var(--ol-primary-dark)] underline-offset-2 hover:underline"

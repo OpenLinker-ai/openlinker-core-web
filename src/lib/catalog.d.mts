@@ -91,6 +91,23 @@ export function draftErrorKey(
   code: string,
 ): "selfHost" | "inactive" | "templateUrl" | "noRemote" | "unavailable";
 export const REPORT_CATEGORIES: readonly string[];
+export type McpDiscoveryFailureReason = {
+  key: "http" | "rpc" | "protocol" | "unreachable" | "endpoint" | "redirect" | "timeout";
+  stage?: string;
+  code?: string;
+};
+export function mcpDiscoveryOutcome(result: {
+  tools?: unknown[];
+  error?: unknown;
+} | null | undefined): {
+  kind: "found" | "empty" | "forbidden" | "failed";
+  count: number;
+  reason?: McpDiscoveryFailureReason;
+};
+export function mcpDiscoveryFailureText(
+  reason: McpDiscoveryFailureReason,
+  copy: Record<string, string>,
+): string;
 export type CatalogWriteAction =
   | "me"
   | "namespaces"
