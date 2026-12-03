@@ -248,6 +248,7 @@ export async function ResourceDirectory({
                   className="inline-flex items-center gap-2 text-sm font-bold text-[color:var(--ol-primary)] after:absolute after:inset-0"
                 >
                   {c.detail}
+                  <span className="sr-only"> {item.name}</span>
                   <ArrowUpRight size={15} />
                 </Link>
                 {mcp && item.slug && (
@@ -257,6 +258,7 @@ export async function ResourceDirectory({
                   >
                     <Plug size={15} />
                     {c.mcpConnect}
+                    <span className="sr-only"> {item.name}</span>
                   </Link>
                 )}
               </div>

@@ -92,13 +92,49 @@ export function draftErrorKey(code) {
   return DRAFT_ERRORS[code] ?? "unavailable";
 }
 
+const MCP_DISCOVERY_FAILURES = [
+  [/^MCP 服务在 ([a-z][a-z/_]*) 阶段返回 HTTP (\d{3})$/, (m) => ({ key: "http", stage: m[1], code: m[2] })],
+  [/^MCP 服务在 ([a-z][a-z/_]*) 阶段返回 JSON-RPC 错误 (-?\d+)$/, (m) => ({ key: "rpc", stage: m[1], code: m[2] })],
+  [/^MCP 服务在 ([a-z][a-z/_]*) 阶段的响应不符合协议/, (m) => ({ key: "protocol", stage: m[1] })],
+  [/^MCP 服务不可达$/, () => ({ key: "unreachable" })],
+  [/^MCP 服务的消息地址不在 endpoint_url 同源或未通过出站策略$/, () => ({ key: "endpoint" })],
+  [/^MCP 服务重定向到其他来源，已拒绝$/, () => ({ key: "redirect" })],
+  [/^MCP 服务响应超时$/, () => ({ key: "timeout" })],
+];
+
+const MCP_DISCOVERY_FAILURE_COPY = {
+  http: "discoverFailedHttp",
+  rpc: "discoverFailedRpc",
+  protocol: "discoverFailedProtocol",
+  unreachable: "discoverFailedUnreachable",
+  endpoint: "discoverFailedEndpoint",
+  redirect: "discoverFailedRedirect",
+  timeout: "discoverFailedTimeout",
+};
+
+function mcpDiscoveryFailureReason(error) {
+  if (error?.code !== "MCP_DISCOVERY_FAILED" || typeof error.message !== "string") return undefined;
+  for (const [pattern, reason] of MCP_DISCOVERY_FAILURES) {
+    const match = pattern.exec(error.message);
+    if (match) return reason(match);
+  }
+  return undefined;
+}
+
 export function mcpDiscoveryOutcome(result) {
   if (Array.isArray(result?.tools)) {
     const count = result.tools.length;
     return { kind: count > 0 ? "found" : "empty", count };
   }
   if (result?.error?.status === 403) return { kind: "forbidden", count: 0 };
-  return { kind: "failed", count: 0 };
+  const reason = mcpDiscoveryFailureReason(result?.error);
+  return reason ? { kind: "failed", count: 0, reason } : { kind: "failed", count: 0 };
+}
+
+export function mcpDiscoveryFailureText(reason, copy) {
+  const template = copy[MCP_DISCOVERY_FAILURE_COPY[reason?.key]];
+  if (typeof template !== "string") return "";
+  return template.replace("{stage}", reason.stage ?? "").replace("{code}", reason.code ?? "");
 }
 
 export function importPayload({

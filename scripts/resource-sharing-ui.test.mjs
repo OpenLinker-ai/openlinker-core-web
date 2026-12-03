@@ -569,6 +569,7 @@ test("directory results retain query/page and distinguish a search miss from an 
         new URL(detail.href).searchParams.get("returnTo"),
         "/skills?tab=packages&q=fixture&page=2",
       );
+      assert.ok(detail.textContent.includes(item.name), "the detail link names its package");
       assert.match(requested, /q=fixture&page=2/);
     },
   );
@@ -1218,7 +1219,10 @@ test("each MCP service card links to its client connection as the directory lead
       const back = new URL(target.searchParams.get("returnTo"), "https://fixture.invalid");
       assert.equal(back.pathname, "/mcps");
       assert.equal(back.searchParams.get("q"), "event");
-      assert.ok([...c.querySelectorAll("a")].some((a) => new URL(a.href, "https://fixture.invalid").pathname === "/mcps/services/event-reader"));
+      const detail = [...c.querySelectorAll("a")].find((a) => new URL(a.href, "https://fixture.invalid").pathname === "/mcps/services/event-reader");
+      assert.ok(detail, "card opens the service");
+      assert.ok(detail.textContent.includes("Event reader"), "the detail link names its service");
+      assert.ok(connect.textContent.includes("Event reader"), "the connection link names its service");
       assert.equal(c.querySelector("a a"), null, "links are not nested");
     },
   );

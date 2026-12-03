@@ -18,6 +18,7 @@ import {
   catalogListPath,
   draftErrorKey,
   entryModeKey,
+  mcpDiscoveryFailureText,
   mcpDiscoveryOutcome,
   importPayload,
   licenseText,
@@ -705,9 +706,13 @@ function ServerPanel({
         setForm((f) => ({ ...f, toolName: res.tools[0].name }));
     } catch (error) {
       setTools([]);
+      const outcome = mcpDiscoveryOutcome({ error });
       setDiscovery({
-        ...mcpDiscoveryOutcome({ error }),
-        message: catalogErrorText(error, locale, copy.failed),
+        kind: outcome.kind,
+        count: outcome.count,
+        message: outcome.reason
+          ? mcpDiscoveryFailureText(outcome.reason, copy)
+          : catalogErrorText(error, locale, copy.failed),
       });
     } finally {
       setDiscovering(false);
