@@ -92,6 +92,15 @@ export function draftErrorKey(code) {
   return DRAFT_ERRORS[code] ?? "unavailable";
 }
 
+export function mcpDiscoveryOutcome(result) {
+  if (Array.isArray(result?.tools)) {
+    const count = result.tools.length;
+    return { kind: count > 0 ? "found" : "empty", count };
+  }
+  if (result?.error?.status === 403) return { kind: "forbidden", count: 0 };
+  return { kind: "failed", count: 0 };
+}
+
 export function importPayload({
   registry,
   namespace,

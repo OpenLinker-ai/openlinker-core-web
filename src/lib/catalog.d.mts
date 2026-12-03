@@ -91,6 +91,10 @@ export function draftErrorKey(
   code: string,
 ): "selfHost" | "inactive" | "templateUrl" | "noRemote" | "unavailable";
 export const REPORT_CATEGORIES: readonly string[];
+export function mcpDiscoveryOutcome(result: {
+  tools?: unknown[];
+  error?: unknown;
+} | null | undefined): { kind: "found" | "empty" | "forbidden" | "failed"; count: number };
 export type CatalogWriteAction =
   | "me"
   | "namespaces"

@@ -481,3 +481,13 @@ test("projected skills show their display name", () => {
   assert.equal(skillTitle({ name: "x", display_name: "   " }), "x");
   assert.equal(skillTitle({ name: "x", display_name: 7 }), "x");
 });
+
+test("tool discovery outcomes stay visible and tell permission from service failures apart", async () => {
+  const { mcpDiscoveryOutcome } = await import("../src/lib/catalog.mjs");
+  assert.deepEqual(mcpDiscoveryOutcome({ tools: [{ name: "get_run" }, { name: "list_run_events" }] }), { kind: "found", count: 2 });
+  assert.deepEqual(mcpDiscoveryOutcome({ tools: [] }), { kind: "empty", count: 0 });
+  assert.deepEqual(mcpDiscoveryOutcome({ error: { status: 403, code: "FORBIDDEN" } }), { kind: "forbidden", count: 0 });
+  assert.deepEqual(mcpDiscoveryOutcome({ error: { status: 502, code: "BAD_GATEWAY" } }), { kind: "failed", count: 0 });
+  assert.deepEqual(mcpDiscoveryOutcome({ error: new Error("network") }), { kind: "failed", count: 0 });
+  assert.deepEqual(mcpDiscoveryOutcome({}), { kind: "failed", count: 0 });
+});
