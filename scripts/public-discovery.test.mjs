@@ -27,7 +27,7 @@ test("private route policies respect path boundaries and each frontend's workspa
   for (const pathname of ["/login", "/register", "/auth/callback", "/api/auth/providers", "/cli/authorize", "/tasks/123", "/my", "/my/runs"]) {
     assert.equal(shouldNoIndex(pathname, ["/my"], enabled), true, pathname);
   }
-  for (const pathname of ["/", "/privacy", "/task", "/workflow", "/skills/capabilities/example", "/myth"]) {
+  for (const pathname of ["/", "/privacy", "/task", "/workflow", "/skills/capabilities/example", "/capabilities/example", "/myth"]) {
     assert.equal(shouldNoIndex(pathname, ["/my"], enabled), false, pathname);
     assert.equal(shouldNoIndex(pathname, ["/my"], {}), true, pathname);
   }

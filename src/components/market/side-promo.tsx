@@ -53,7 +53,7 @@ export function SidePromo({ locale = "zh" }: { locale?: Locale }) {
         <div className="ol-info-card">
           <strong>{copy.categories}</strong>
           <span>{copy.categoryBody}</span>
-          <Link href="/skills" className="ol-mini-btn mt-3 w-fit">
+          <Link href="/capabilities" className="ol-mini-btn mt-3 w-fit">
             {copy.skills}
           </Link>
         </div>

@@ -364,7 +364,7 @@ export function A2AConsole({
           <h2 className="text-[15px] font-black text-[color:var(--ol-ink)]">{copy.related}</h2>
           <div className="mt-4 grid gap-2">
             <GuideLink href="/hub" title={copy.creatorHub[0]} desc={copy.creatorHub[1]} />
-            <GuideLink href="/skills" title={copy.skills[0]} desc={copy.skills[1]} />
+            <GuideLink href="/capabilities" title={copy.skills[0]} desc={copy.skills[1]} />
             <GuideLink href="/connect" title={copy.connect[0]} desc={copy.connect[1]} />
           </div>
         </div>

@@ -1,8 +1,7 @@
 import { apiFetch } from "@/lib/api";
 import { fetchSkillsPage, type Skill } from "@/lib/skills";
 import type { Locale } from "@/lib/i18n";
-export const capabilityPath = (id: string) =>
-  `/skills/capabilities/${id.split("/").map(encodeURIComponent).join("/")}`;
+export { capabilityPath } from "@/lib/extension-directory.mjs";
 export async function fetchCapability(id: string): Promise<Skill> {
   return apiFetch<Skill>(
     `/api/v1/skills/${id.split("/").map(encodeURIComponent).join("/")}`,

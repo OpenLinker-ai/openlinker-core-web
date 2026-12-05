@@ -41,6 +41,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { capabilityPath } from "@/lib/extension-directory.mjs";
 
 const inputClass =
   "w-full rounded-xl border border-[color:var(--ol-line)] bg-white px-3 py-2 text-sm";
@@ -605,7 +606,7 @@ function PackageDetail({
                   <Link
                     className="ol-chip"
                     key={id}
-                    href={`/skills/capabilities/${id.split("/").map(encodeURIComponent).join("/")}`}
+                    href={capabilityPath(id)}
                   >
                     {skill ? localizedSkill(skill, locale).name : id}
                   </Link>
@@ -715,7 +716,7 @@ function AgentPackages({
         </button>
       </div>
       {agentId && <p className="text-sm text-[color:var(--ol-muted)]">{copy.fixedAgent}</p>}
-      {!items.length && <p className="text-sm"><Link className="underline" href="/skills?tab=packages">{copy.browsePackages}</Link></p>}
+      {!items.length && <p className="text-sm"><Link className="underline" href="/skills">{copy.browsePackages}</Link></p>}
       {!agentId && (
         <label className="block space-y-1 text-sm">
           <span>{copy.selectAgent}</span>

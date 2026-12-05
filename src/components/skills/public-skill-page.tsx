@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft, Package } from "lucide-react";
 import { SkillQuickInstall } from "@/components/skills/skill-quick-install";
 import { skillInstallMessages } from "@/messages/skill-install";
 import { ResourceNavigation, ResourceNextStep } from "@/components/resources/resource-navigation";
@@ -24,6 +25,7 @@ import type {
 } from "@/lib/skill-packages";
 import { resourceSharingMessages } from "@/messages/resource-sharing";
 import { resourceUseMessages } from "@/messages/resource-use";
+import { capabilityPath } from "@/lib/extension-directory.mjs";
 type Version = SkillPackageVersion & {
   contents: Omit<SkillPackageContents, "files"> & { files?: Record<string, string> };
   local_install_compatible?: boolean;
@@ -89,28 +91,31 @@ export async function PublicSkillPage({
     <>
       <Topbar />
       <main className="mx-auto max-w-7xl px-5 py-9 md:px-8">
-        <Link href={directory} className="text-sm text-[color:var(--ol-muted)]">
-          ← {c.returnDirectory}
+        <Link href={directory} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[color:var(--ol-muted)] hover:text-[color:var(--ol-ink)]">
+          <ArrowLeft size={15} aria-hidden />
+          {c.returnDirectory}
         </Link>
-        <header className="my-8 max-w-3xl">
-          <div className="mb-4 flex flex-wrap gap-2">
-            <span className="ol-chip">Skill</span>
-            <span className="ol-chip">{version.version}</span>
-            <span className="ol-chip">
-              {item.visibility === "unlisted" ? c.unlisted : c.public}
-            </span>
-          </div>
-          <h1 className="break-words text-3xl font-black md:text-4xl">
+        <header className="mb-6 mt-5 flex max-w-4xl gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-[color:var(--ol-mint)] text-[color:var(--ol-primary)]">
+            <Package size={22} aria-hidden />
+          </span>
+          <div className="min-w-0">
+          <h1 className="break-words text-2xl font-black md:text-3xl">
             {content.name}
           </h1>
-          <p className="mt-4 text-[color:var(--ol-muted)]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[color:var(--ol-muted)]">
+            <code className="break-all">{version.version}</code>
+            <span aria-hidden>·</span>
+            <span>{item.visibility === "unlisted" ? c.unlisted : c.public}</span>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-[color:var(--ol-muted)]">
             {content.description}
           </p>
-          {section !== "use" && <Link className="ol-mini-btn ol-mini-btn-primary mt-5" href={href("use")}>{install.associate}</Link>}
           {item.versions.length > 1 && section !== "versions" && <details className="mt-4 text-sm">
             <summary className="cursor-pointer font-semibold">{c.versions} · {version.version}</summary>
             <div className="mt-3 flex flex-wrap gap-2">{item.versions.map(v => <Link key={v.id} href={href(section, v.id)} aria-current={v.id === version.id ? "page" : undefined} className="ol-chip">{v.version}</Link>)}</div>
           </details>}
+          </div>
         </header>
         {section === "overview" && <ResourceAnchorRedirect targets={{
           "#use-version": href("use"), "#skill-files": href("files"), "#skill-versions": href("versions"),
@@ -118,29 +123,28 @@ export async function PublicSkillPage({
         <ResourceNavigation locale={locale} links={([
           ["overview", j.overview], ["files", j.files], ["versions", j.versions], ["use", install.associate], ["install", install.title],
         ] as [SkillSection, string][]).map(([view, label]) => ({ href: href(view), label, current: section === view }))} />
-        <div className="max-w-4xl space-y-6">
-          {section === "overview" && <>
-            {quickInstall}
-            <section
-              id="skill-overview"
-              className="ol-panel scroll-mt-32 space-y-4 p-6"
-            >
-              <h2 className="text-lg font-bold">{u.overview}</h2>
-              <h3 className="font-bold">{c.providers}</h3>
-              <p>{version.providers.join(" / ")}</p>
-              <h3 className="font-bold">{c.requirements}</h3>
-              <p className="break-words text-sm">
-                {content.required_commands?.join(", ") || c.none}
-              </p>
+        {section === "overview" && <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <aside
+            id="skill-overview"
+            aria-label={u.overview}
+            className="ol-panel scroll-mt-32 space-y-4 p-5 lg:sticky lg:top-24 lg:order-2"
+          >
+            <Link className="ol-mini-btn ol-mini-btn-primary w-full justify-center" href={href("use")}>{install.associate}</Link>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-[color:var(--ol-muted)]">{c.providers}</dt>
+              <dd>{version.providers.join(" · ")}</dd>
+              <dt className="text-[color:var(--ol-muted)]">{c.requirements}</dt>
+              <dd className="break-words">{content.required_commands?.join(", ") || c.none}</dd>
+            </dl>
               {version.capability_ids.length > 0 && (
                 <>
-                  <h3 className="font-bold">{c.capabilities}</h3>
+                  <h3 className="text-sm text-[color:var(--ol-muted)]">{c.capabilities}</h3>
                   <div className="flex flex-wrap gap-2">
                     {version.capability_ids.map((id) => (
                       <Link
                         className="ol-chip"
                         key={id}
-                        href={`/skills/capabilities/${id.split("/").map(encodeURIComponent).join("/")}`}
+                        href={capabilityPath(id)}
                       >
                         {id}
                       </Link>
@@ -153,14 +157,18 @@ export async function PublicSkillPage({
                   {install.incompatible}
                 </p>
               )}
-            </section>
+          </aside>
+          <div className="min-w-0 space-y-6 lg:order-1">
+            {quickInstall}
             <ResourceMetadataCard
               metadata={version.publication_metadata}
               version={version.version}
               locale={locale}
             />
             <ResourceNextStep title={j.readFirst} hint={j.readHint} href={href("files")} label={j.files} />
-          </>}
+          </div>
+        </div>}
+        <div className="max-w-4xl space-y-6">
           {section === "files" && <>
             <div id="skill-files" className="scroll-mt-32">
               <PublicSkillFiles

@@ -2,8 +2,8 @@ import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
 import { resourceUseMessages } from "@/messages/resource-use";
 export function ResourceNavigation({ links, locale }: { links: { href: string; label: string; current: boolean }[]; locale: Locale }) {
-  return <nav aria-label={resourceUseMessages[locale].navigation} className="mb-6 flex flex-wrap gap-2 border-b border-[color:var(--ol-line)] pb-4">
-    {links.map(link => <Link key={link.href} href={link.href} aria-current={link.current ? "page" : undefined} className={`ol-mini-btn ${link.current ? "ol-mini-btn-primary" : ""}`}>{link.label}</Link>)}
+  return <nav aria-label={resourceUseMessages[locale].navigation} className="mb-6 flex gap-6 overflow-x-auto border-b border-[color:var(--ol-line)]">
+    {links.map(link => <Link key={link.href} href={link.href} aria-current={link.current ? "page" : undefined} className={`-mb-px shrink-0 border-b-2 py-3 text-sm font-bold transition ${link.current ? "border-[color:var(--ol-ink)] text-[color:var(--ol-ink)]" : "border-transparent text-[color:var(--ol-muted)] hover:text-[color:var(--ol-ink)]"}`}>{link.label}</Link>)}
   </nav>;
 }
 export function ResourceNextStep({ title, hint, href, label }: { title: string; hint: string; href: string; label: string }) {

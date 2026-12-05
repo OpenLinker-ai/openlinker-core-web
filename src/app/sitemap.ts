@@ -16,7 +16,9 @@ export const dynamic = "force-dynamic";
 const stablePublicPaths = [
   "/",
   "/a2a",
+  "/capabilities",
   "/connect",
+  "/mcps",
   "/privacy",
   "/registry",
   "/skills",

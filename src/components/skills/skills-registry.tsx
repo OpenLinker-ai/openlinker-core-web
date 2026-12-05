@@ -17,6 +17,15 @@ import type { Locale } from "@/lib/i18n";
 import { skillDirectoryCountState } from "@/lib/skill-directory-state.mjs";
 import { skillRegistryMessages } from "@/messages/skill";
 import { cn } from "@/lib/utils";
+import { capabilityPath } from "@/lib/extension-directory.mjs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 const ALL_FILTER = "all";
 const FILTERS = [ALL_FILTER, ...CATEGORY_ORDER] as const;
@@ -144,8 +153,6 @@ export function SkillsRegistry({ locale, skills }: { locale: Locale; skills: Ski
     return counts;
   }, [skills]);
 
-  const currentCategoryLabel =
-    filter === ALL_FILTER ? copy.allCategories : categoryLabel(filter);
   const countState = skillDirectoryCountState({
     directoryTotal: skills.length,
     filteredTotal: rows.length,
@@ -214,7 +221,7 @@ export function SkillsRegistry({ locale, skills }: { locale: Locale; skills: Ski
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[250px_minmax(0,1fr)_320px]">
+    <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <aside className="ol-panel ol-panel-pad h-fit">
         <div className="ol-kicker">{copy.registryKicker}</div>
         <h2 className="mt-2 text-[18px] font-black text-[color:var(--ol-ink)]">
@@ -248,20 +255,156 @@ export function SkillsRegistry({ locale, skills }: { locale: Locale; skills: Ski
         </Link>
       </aside>
 
-      <section className="ol-panel overflow-hidden">
-        <div className="ol-panel-head">
+      <section className="ol-panel min-w-0 overflow-hidden">
+        <div className="ol-panel-head flex-wrap gap-2">
           <strong>{copy.directory}</strong>
-          <div className="ol-code-tabs">
-            {copy.sort.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSort(item.id)}
-                className={cn("ol-code-tab", sort === item.id && "active")}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="ol-code-tabs">
+              {copy.sort.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSort(item.id)}
+                  className={cn("ol-code-tab", sort === item.id && "active")}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <Dialog>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[color:var(--ol-line)] bg-white px-3 text-[12px] font-black text-[color:var(--ol-ink)] hover:border-[color:var(--ol-primary)]/40"
+                >
+                  <Icon name="edit" size="sm" />
+                  {copy.proposalTitle}
+                </button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[88vh] max-w-lg overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{copy.proposalTitle}</DialogTitle>
+                  <DialogDescription>{copy.proposalLead}</DialogDescription>
+                </DialogHeader>
+                <div>
+                  <div className="grid gap-2">
+                    <input
+                      value={proposal.proposed_skill_id}
+                      onChange={(event) =>
+                        setProposal((value) => ({
+                          ...value,
+                          proposed_skill_id: event.target.value,
+                        }))
+                      }
+                      className="h-10 w-full rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 text-[12.5px] font-bold outline-none focus:border-[color:var(--ol-primary)]"
+                      placeholder={copy.proposalIDPlaceholder}
+                      aria-label={copy.proposalID}
+                    />
+                    <input
+                      value={proposal.category}
+                      onChange={(event) =>
+                        setProposal((value) => ({ ...value, category: event.target.value }))
+                      }
+                      className="h-10 w-full rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 text-[12.5px] font-bold outline-none focus:border-[color:var(--ol-primary)]"
+                      placeholder={copy.proposalCategory}
+                      aria-label={copy.proposalCategory}
+                    />
+                    <input
+                      value={proposal.name}
+                      onChange={(event) =>
+                        setProposal((value) => ({ ...value, name: event.target.value }))
+                      }
+                      className="h-10 w-full rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 text-[12.5px] font-bold outline-none focus:border-[color:var(--ol-primary)]"
+                      placeholder={copy.proposalName}
+                      aria-label={copy.proposalName}
+                    />
+                    <textarea
+                      value={proposal.description}
+                      onChange={(event) =>
+                        setProposal((value) => ({
+                          ...value,
+                          description: event.target.value,
+                        }))
+                      }
+                      className="min-h-[82px] w-full resize-none rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 py-2 text-[12.5px] font-semibold leading-relaxed outline-none focus:border-[color:var(--ol-primary)]"
+                      placeholder={copy.proposalDescriptionPlaceholder}
+                      aria-label={copy.proposalDescription}
+                    />
+                    <button
+                      type="button"
+                      disabled={proposalSubmitting || authLoading}
+                      onClick={() => void submitSingleProposal()}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-[color:var(--ol-primary)] px-3 text-[12.5px] font-black text-white disabled:cursor-wait disabled:opacity-65"
+                    >
+                      <Icon name="edit" size="sm" />
+                      {copy.submitProposal}
+                    </button>
+                  </div>
+                  <div className="mt-5 border-t border-[color:var(--ol-line)] pt-4">
+                    <strong className="text-[13px] font-black text-[color:var(--ol-ink)]">
+                      {copy.importTitle}
+                    </strong>
+                    <textarea
+                      value={importText}
+                      onChange={(event) => setImportText(event.target.value)}
+                      className="mt-2 min-h-[88px] w-full resize-none rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 py-2 text-[12.5px] font-semibold leading-relaxed outline-none focus:border-[color:var(--ol-primary)]"
+                      placeholder={copy.importPlaceholder}
+                    />
+                    <button
+                      type="button"
+                      disabled={proposalSubmitting || authLoading}
+                      onClick={() => void importProposals()}
+                      className="mt-2 inline-flex h-9 w-full items-center justify-center gap-2 rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 text-[12px] font-black text-[color:var(--ol-ink)] hover:border-[color:var(--ol-primary)]/40 disabled:cursor-wait disabled:opacity-65"
+                    >
+                      <Icon name="download" size="sm" />
+                      {copy.importButton}
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-5 border-t border-[color:var(--ol-line)] pt-4">
+                  <h2 className="text-[16px] font-black text-[color:var(--ol-ink)]">
+                    {copy.proposalListTitle}
+                  </h2>
+                  <div className="mt-4 grid gap-2">
+                    {proposalLoading ? (
+                      <p className="text-[12.5px] font-semibold text-[color:var(--ol-muted)]">
+                        {copy.proposalListLoading}
+                      </p>
+                    ) : proposals.length === 0 ? (
+                      <p className="text-[12.5px] font-semibold text-[color:var(--ol-muted)]">
+                        {copy.proposalListEmpty}
+                      </p>
+                    ) : (
+                      proposals.slice(0, 5).map((item) => (
+                        <div
+                          key={item.id}
+                          className="rounded-[13px] border border-[color:var(--ol-line)] bg-white p-3"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <strong className="text-[12.5px] font-black text-[color:var(--ol-ink)]">
+                              {item.name}
+                            </strong>
+                            <span className="ol-chip ol-chip-mint">
+                              {copy.statusLabels[item.status as keyof typeof copy.statusLabels] ??
+                                item.status}
+                            </span>
+                          </div>
+                          <code className="mt-2 block break-all font-mono text-[11.5px] font-bold text-[color:var(--ol-muted)]">
+                            {item.proposed_skill_id}
+                          </code>
+                          <div className="mt-2 text-[11.5px] font-semibold text-[color:var(--ol-subtle)]">
+                            {copy.sourceLabels[item.source as keyof typeof copy.sourceLabels] ??
+                              item.source}
+                            {" · "}
+                            {formatProposalDate(item.updated_at, locale)}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
         <div className="border-b border-[color:var(--ol-line)] bg-white/70 p-4">
@@ -274,17 +417,13 @@ export function SkillsRegistry({ locale, skills }: { locale: Locale; skills: Ski
             />
           </div>
         </div>
-        <p className="border-b border-[color:var(--ol-line)] bg-white px-4 py-3 text-[12px] font-semibold text-[color:var(--ol-muted)]">
-          <strong className="text-[color:var(--ol-ink)]">{copy.usedFor}{locale === "zh" ? "：" : ": "}</strong>{copy.usage}
-        </p>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-left">
+          <table className="w-full sm:min-w-[620px] border-collapse text-left">
             <thead className="bg-[color:var(--ol-soft)] text-[11px] uppercase tracking-[0.06em] text-[color:var(--ol-subtle)]">
               <tr>
                 <th className="px-4 py-3 font-black">Skill</th>
-                <th className="px-4 py-3 font-black">{copy.category}</th>
-                <th className="px-4 py-3 font-black">ID</th>
-                <th className="px-4 py-3 font-black">{copy.entry}</th>
+                <th className="hidden px-4 py-3 font-black sm:table-cell">{copy.category}</th>
+                <th className="px-4 py-3 text-right font-black"><span className="sr-only">{copy.entry}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -292,27 +431,25 @@ export function SkillsRegistry({ locale, skills }: { locale: Locale; skills: Ski
                 <tr key={skill.id} className="border-t border-[color:var(--ol-line)] bg-white">
                   <td className="px-4 py-4">
                     <div className="text-[14px] font-black text-[color:var(--ol-ink)]">
-                      <Link href={`/skills/capabilities/${skill.id.split("/").map(encodeURIComponent).join("/")}`} className="hover:underline">{skill.name}</Link>
+                      <Link href={capabilityPath(skill.id)} className="hover:underline">{skill.name}</Link>
                     </div>
-                    <div className="mt-1 max-w-[360px] text-[12.5px] leading-relaxed text-[color:var(--ol-muted)]">
+                    <div className="mt-1 max-w-[440px] text-[12.5px] leading-relaxed text-[color:var(--ol-muted)]">
                       {skill.description}
                     </div>
+                    <code className="mt-1 block font-mono text-[11.5px] text-[color:var(--ol-subtle)]">
+                      {skill.id}
+                    </code>
                   </td>
-                  <td className="px-4 py-4">
+                  <td className="hidden px-4 py-4 sm:table-cell">
                     <span className="ol-chip ol-chip-mint">
                       {categoryLabel(skill.category)}
                     </span>
                   </td>
                   <td className="px-4 py-4">
-                    <code className="font-mono text-[12px] font-bold text-[color:var(--ol-muted)]">
-                      {skill.id}
-                    </code>
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex justify-end">
                       <Link
                         href={`/registry?q=${encodeURIComponent(skill.id)}`}
-                        className="inline-flex h-8 items-center rounded-[11px] border border-[color:var(--ol-line)] bg-white px-3 text-[12px] font-black text-[color:var(--ol-ink)] hover:border-[color:var(--ol-primary)]/40"
+                        className="inline-flex h-8 items-center whitespace-nowrap rounded-[10px] bg-[color:var(--ol-mint)] px-3 text-[12px] font-black text-[color:var(--ol-primary-dark)] hover:bg-[color:var(--ol-primary)] hover:text-white"
                       >
                         {copy.findAgents}
                       </Link>
@@ -322,7 +459,7 @@ export function SkillsRegistry({ locale, skills }: { locale: Locale; skills: Ski
               ))}
               {rows.length === 0 ? (
                 <tr className="border-t border-[color:var(--ol-line)] bg-white">
-                  <td colSpan={4} className="px-4 py-10 text-center text-[13px] font-semibold text-[color:var(--ol-muted)]">
+                  <td colSpan={3} className="px-4 py-10 text-center text-[13px] font-semibold text-[color:var(--ol-muted)]">
                     {skills.length === 0
                       ? copy.unavailable
                       : copy.noMatch}
@@ -334,164 +471,6 @@ export function SkillsRegistry({ locale, skills }: { locale: Locale; skills: Ski
         </div>
       </section>
 
-      <aside className="space-y-4">
-        <div className="ol-panel ol-panel-pad">
-          <h2 className="text-[16px] font-black text-[color:var(--ol-ink)]">
-            {copy.currentDirectory}
-          </h2>
-          <div className="mt-4 rounded-[16px] bg-[color:var(--ol-blue-soft)] p-4">
-            <div className="text-[13px] font-black text-[color:var(--ol-blue)]">
-              {currentCategoryLabel}
-            </div>
-            <p className="mt-2 text-[12.5px] leading-relaxed text-[color:var(--ol-muted)]">
-              {countState.directoryTotal > 0
-                ? countState.filterActive
-                  ? copy.filteredSummary(
-                      countState.directoryTotal,
-                      countState.filteredTotal,
-                      countState.shown,
-                    )
-                  : copy.currentSummary(countState.directoryTotal, countState.shown)
-                : copy.noData}
-            </p>
-          </div>
-        </div>
-        <div className="ol-panel ol-panel-pad">
-          <h2 className="text-[16px] font-black text-[color:var(--ol-ink)]">
-            {copy.proposalTitle}
-          </h2>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-[color:var(--ol-muted)]">
-            {copy.proposalLead}
-          </p>
-          <div className="mt-4 grid gap-2">
-            <input
-              value={proposal.proposed_skill_id}
-              onChange={(event) =>
-                setProposal((value) => ({
-                  ...value,
-                  proposed_skill_id: event.target.value,
-                }))
-              }
-              className="h-10 w-full rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 text-[12.5px] font-bold outline-none focus:border-[color:var(--ol-primary)]"
-              placeholder={copy.proposalIDPlaceholder}
-              aria-label={copy.proposalID}
-            />
-            <input
-              value={proposal.category}
-              onChange={(event) =>
-                setProposal((value) => ({ ...value, category: event.target.value }))
-              }
-              className="h-10 w-full rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 text-[12.5px] font-bold outline-none focus:border-[color:var(--ol-primary)]"
-              placeholder={copy.proposalCategory}
-              aria-label={copy.proposalCategory}
-            />
-            <input
-              value={proposal.name}
-              onChange={(event) =>
-                setProposal((value) => ({ ...value, name: event.target.value }))
-              }
-              className="h-10 w-full rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 text-[12.5px] font-bold outline-none focus:border-[color:var(--ol-primary)]"
-              placeholder={copy.proposalName}
-              aria-label={copy.proposalName}
-            />
-            <textarea
-              value={proposal.description}
-              onChange={(event) =>
-                setProposal((value) => ({
-                  ...value,
-                  description: event.target.value,
-                }))
-              }
-              className="min-h-[82px] w-full resize-none rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 py-2 text-[12.5px] font-semibold leading-relaxed outline-none focus:border-[color:var(--ol-primary)]"
-              placeholder={copy.proposalDescriptionPlaceholder}
-              aria-label={copy.proposalDescription}
-            />
-            <button
-              type="button"
-              disabled={proposalSubmitting || authLoading}
-              onClick={() => void submitSingleProposal()}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-[color:var(--ol-primary)] px-3 text-[12.5px] font-black text-white disabled:cursor-wait disabled:opacity-65"
-            >
-              <Icon name="edit" size="sm" />
-              {copy.submitProposal}
-            </button>
-          </div>
-          <div className="mt-5 border-t border-[color:var(--ol-line)] pt-4">
-            <strong className="text-[13px] font-black text-[color:var(--ol-ink)]">
-              {copy.importTitle}
-            </strong>
-            <textarea
-              value={importText}
-              onChange={(event) => setImportText(event.target.value)}
-              className="mt-2 min-h-[88px] w-full resize-none rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 py-2 text-[12.5px] font-semibold leading-relaxed outline-none focus:border-[color:var(--ol-primary)]"
-              placeholder={copy.importPlaceholder}
-            />
-            <button
-              type="button"
-              disabled={proposalSubmitting || authLoading}
-              onClick={() => void importProposals()}
-              className="mt-2 inline-flex h-9 w-full items-center justify-center gap-2 rounded-[12px] border border-[color:var(--ol-line)] bg-white px-3 text-[12px] font-black text-[color:var(--ol-ink)] hover:border-[color:var(--ol-primary)]/40 disabled:cursor-wait disabled:opacity-65"
-            >
-              <Icon name="download" size="sm" />
-              {copy.importButton}
-            </button>
-          </div>
-        </div>
-        <div className="ol-panel ol-panel-pad">
-          <h2 className="text-[16px] font-black text-[color:var(--ol-ink)]">
-            {copy.proposalListTitle}
-          </h2>
-          <div className="mt-4 grid gap-2">
-            {proposalLoading ? (
-              <p className="text-[12.5px] font-semibold text-[color:var(--ol-muted)]">
-                {copy.proposalListLoading}
-              </p>
-            ) : proposals.length === 0 ? (
-              <p className="text-[12.5px] font-semibold text-[color:var(--ol-muted)]">
-                {copy.proposalListEmpty}
-              </p>
-            ) : (
-              proposals.slice(0, 5).map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-[13px] border border-[color:var(--ol-line)] bg-white p-3"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-[12.5px] font-black text-[color:var(--ol-ink)]">
-                      {item.name}
-                    </strong>
-                    <span className="ol-chip ol-chip-mint">
-                      {copy.statusLabels[item.status as keyof typeof copy.statusLabels] ??
-                        item.status}
-                    </span>
-                  </div>
-                  <code className="mt-2 block break-all font-mono text-[11.5px] font-bold text-[color:var(--ol-muted)]">
-                    {item.proposed_skill_id}
-                  </code>
-                  <div className="mt-2 text-[11.5px] font-semibold text-[color:var(--ol-subtle)]">
-                    {copy.sourceLabels[item.source as keyof typeof copy.sourceLabels] ??
-                      item.source}
-                    {" · "}
-                    {formatProposalDate(item.updated_at, locale)}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-        <div className="ol-panel ol-panel-pad">
-          <h2 className="text-[16px] font-black text-[color:var(--ol-ink)]">
-            {copy.pathTitle}
-          </h2>
-          <div className="mt-4 grid gap-2">
-            {copy.paths.map(([label, href], index) => (
-              <Link key={href} className={cn("ol-filter-item", index === 0 && "active")} href={href}>
-                {label} <span>→</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </aside>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft, Plug } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { Topbar } from "@/components/layout/topbar";
 import { PlaygroundRunner } from "@/components/playground/runner";
@@ -56,15 +57,18 @@ export async function McpDetailPage({ slug, returnTo, section = "overview", exam
   return <>
     <Topbar />
     <main className="mx-auto max-w-7xl px-5 py-9 md:px-8">
-      <Link href={directory} className="text-sm text-[color:var(--ol-muted)]">← {c.returnDirectory}</Link>
-      <header className="my-6">
-        <span className="ol-chip">{u.transport}</span>
-        <h1 className="mt-4 break-words text-3xl font-black md:text-4xl">{agent?.name ?? c.platform}</h1>
+      <Link href={directory} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[color:var(--ol-muted)] hover:text-[color:var(--ol-ink)]"><ArrowLeft size={15} aria-hidden />{c.returnDirectory}</Link>
+      <header className="mb-6 mt-5 flex max-w-4xl gap-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-[color:var(--ol-violet)]/10 text-[color:var(--ol-violet)]"><Plug size={22} aria-hidden /></span>
+        <div className="min-w-0">
+        <h1 className="break-words text-2xl font-black md:text-3xl">{agent?.name ?? c.platform}</h1>
+        <p className="mt-1.5 text-xs text-[color:var(--ol-muted)]">{u.transport}</p>
         <p className="mt-3 max-w-3xl text-sm text-[color:var(--ol-muted)]">{agent ? u.via : c.platformHint}</p>
-        {section === "overview" && <div className="mt-5 flex flex-wrap gap-3">
+        {section === "overview" && <div className="mt-4 flex flex-wrap gap-3">
           {agent && callable && <Link href={href("try")} className="ol-mini-btn ol-mini-btn-primary">{u.try}</Link>}
           <Link href={href("connect")} className={`ol-mini-btn ${!callable ? "ol-mini-btn-primary" : ""}`}>{j.connect}</Link>
         </div>}
+        </div>
       </header>
       {section === "overview" && <ResourceAnchorRedirect targets={{ "#business-capability": href("reference"), "#call-examples": href("reference"), "#mcp-connection": href("connect"), "#call-protocol": href("connect") + "#call-protocol" }} />}
       <ResourceNavigation locale={locale} links={sections.map(([view, label]) => ({ href: href(view), label, current: section === view }))} />
