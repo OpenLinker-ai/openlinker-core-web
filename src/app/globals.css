@@ -769,6 +769,41 @@ body > main {
   .ol-chip-amber { background: var(--ol-amber-soft); color: var(--ol-amber); }
   .ol-chip-green { background: var(--ol-green-soft); color: var(--ol-green); }
 
+  .ol-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--ol-line);
+    border-radius: 999px;
+    background: var(--ol-surface);
+    color: var(--ol-muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .ol-filter-chip:hover { border-color: var(--ol-primary); color: var(--ol-ink); }
+  .ol-filter-chip.active,
+  .ol-filter-chip[aria-current] { background: var(--ol-mint); border-color: transparent; color: var(--ol-primary-dark); }
+
+  .ol-pager-item {
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--ol-line);
+    border-radius: 10px;
+    background: var(--ol-surface);
+    color: var(--ol-ink);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .ol-pager-item:hover { border-color: var(--ol-primary); }
+  .ol-pager-item.active { background: var(--ol-ink); border-color: var(--ol-ink); color: #fff; }
+
   /* SVG 图标 */
   .ol-icon {
     display: inline-block;

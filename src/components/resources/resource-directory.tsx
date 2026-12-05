@@ -4,14 +4,34 @@ import {
   resourceReturnPath,
   withResourceReturn,
 } from "@/lib/resource-sharing.mjs";
+import {
+  directoryPageItems,
+  packageVersionLabel,
+} from "@/lib/extension-directory.mjs";
 import { resourceUseMessages } from "@/messages/resource-use";
 import { mcpSectionHref } from "@/lib/resource-journey";
-import { Package, Plug, ArrowUpRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Package, Plug, Search, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { SkillPackage } from "@/lib/skill-packages";
 import { resourceSharingMessages } from "@/messages/resource-sharing";
+import { extensionDirectoryMessages } from "@/messages/extension-directory";
+
 type Entry = SkillPackage & { slug?: string; mcp_tool_name?: string };
+const PAGE_SIZE = 12;
+const PROVIDERS = ["", "claude", "codex"] as const;
+
+const cardClass =
+  "ol-panel relative flex min-w-0 flex-col gap-3 p-5 transition hover:border-[color:var(--ol-primary)] focus-within:border-[color:var(--ol-primary)]";
+const tileClass = "grid size-10 shrink-0 place-items-center rounded-[12px]";
+const tagClass =
+  "rounded-md bg-[color:var(--ol-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-[color:var(--ol-muted)]";
+
+function dateLabel(value?: string) {
+  const date = value ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null;
+}
+
 export async function ResourceDirectory({
   locale,
   mcp = false,
@@ -35,16 +55,19 @@ export async function ResourceDirectory({
 }) {
   const c = resourceSharingMessages[locale];
   const m = resourceMetadataMessages[locale];
-  const filtered = Boolean(query || provider || capability || tag);
-  const filters = { capability, sort, ...(mcp ? { tag } : { provider }) };
   const u = resourceUseMessages[locale];
+  const t = extensionDirectoryMessages[locale];
+  const filtered = Boolean(query || provider || capability || tag);
   const current =
     Number.isSafeInteger(page) && page > 0 ? Math.min(page, 10000) : 1;
+  const state = { q: query, provider: mcp ? "" : provider, capability, tag: mcp ? tag : "", sort };
   const params = new URLSearchParams({
-    ...filters,
+    capability,
+    sort,
+    ...(mcp ? { tag } : { provider }),
     q: query,
     page: String(current),
-    size: "12",
+    size: String(PAGE_SIZE),
   });
   let data: {
     items: Entry[];
@@ -62,43 +85,34 @@ export async function ResourceDirectory({
       );
   } catch {}
   const path = mcp ? "/mcps" : "/skills";
-  const pageURL = (n: number) =>
-    `${path}?${new URLSearchParams({ ...(!mcp ? { tab: "packages" } : {}), ...filters, q: query, page: String(n) })}`;
+  const href = (overrides: Partial<typeof state> & { page?: number } = {}) => {
+    const next = { ...state, ...overrides };
+    const query = new URLSearchParams(mcp ? {} : { tab: "packages" });
+    for (const key of ["q", "provider", "capability", "tag"] as const)
+      if (next[key]) query.set(key, next[key]);
+    if (next.sort && next.sort !== "newest") query.set("sort", next.sort);
+    query.set("page", String(overrides.page ?? 1));
+    return `${path}?${query}`;
+  };
+  const here = href({ page: current });
+  const back = resourceReturnPath(here, mcp);
+  const totalPages = data ? Math.ceil(data.total / PAGE_SIZE) : 0;
+  const pages = directoryPageItems(current, totalPages);
+  const showPlatform = mcp && !filtered && current === 1 && !invalidFilters;
+  const activeFilters = [
+    capability && { key: "capability" as const, label: capability },
+    tag && { key: "tag" as const, label: tag },
+  ].filter(Boolean) as { key: "capability" | "tag"; label: string }[];
+
   return (
-    <div className="space-y-7">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="max-w-2xl text-[color:var(--ol-muted)]">
-          {mcp ? c.mcpLead : c.lead}
-        </p>
-        <Link className="ol-mini-btn" href={mcp ? "/publish" : "/hub/skills"}>
-          {mcp ? c.register : c.manage}
-          <ArrowUpRight size={15} />
-        </Link>
-      </div>
-      {mcp && (
-        <Link
-          href={withResourceReturn(
-            "/mcps/platform",
-            resourceReturnPath(pageURL(current), true),
-          )}
-          className="ol-panel flex items-center gap-5 p-6"
-        >
-          <Plug className="shrink-0 text-[color:var(--ol-primary)]" size={30} />
-          <div>
-            <h2 className="font-bold">{c.platform}</h2>
-            <p className="mt-1 text-sm text-[color:var(--ol-muted)]">
-              {c.platformHint}
-            </p>
-          </div>
-          <ArrowUpRight className="ml-auto shrink-0" size={18} />
-        </Link>
-      )}
-      <form
-        action={path}
-        className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[minmax(180px,1fr)_auto_minmax(180px,1fr)_auto_auto_auto]"
-      >
+    <div className="space-y-5">
+      <form action={path} className="flex flex-wrap items-center gap-2">
         {!mcp && <input type="hidden" name="tab" value="packages" />}
-        <label className="col-span-2 min-w-0 lg:col-span-1">
+        {!mcp && provider && <input type="hidden" name="provider" value={provider} />}
+        {capability && <input type="hidden" name="capability" value={capability} />}
+        {mcp && tag && <input type="hidden" name="tag" value={tag} />}
+        <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-[12px] border border-[color:var(--ol-line)] bg-[color:var(--ol-surface)] px-3 focus-within:border-[color:var(--ol-primary)]">
+          <Search size={16} className="shrink-0 text-[color:var(--ol-subtle)]" aria-hidden />
           <span className="sr-only">{c.query}</span>
           <input
             key={query}
@@ -106,70 +120,55 @@ export async function ResourceDirectory({
             defaultValue={query}
             placeholder={c.query}
             maxLength={200}
-            className="w-full rounded-xl border border-[color:var(--ol-line)] bg-[color:var(--ol-surface)] p-3 text-sm"
+            className="h-11 w-full bg-transparent text-sm outline-none"
           />
         </label>
-        {!mcp && (
-          <label className="min-w-0 space-y-1">
-            <span className="block text-xs">{m.provider}</span>
-            <select
-              key={provider}
-              name="provider"
-              defaultValue={provider}
-              className="rounded-xl border border-[color:var(--ol-line)] p-3 text-sm"
-            >
-              <option value="">{m.all}</option>
-              <option value="codex">{m.codex}</option>
-              <option value="claude">{m.claude}</option>
-            </select>
-          </label>
-        )}
-        <label className="min-w-0 space-y-1">
-          <span className="block text-xs">{m.capability}</span>
-          <input
-            name="capability"
-            key={capability}
-            defaultValue={capability}
-            maxLength={200}
-            placeholder={m.capabilityExample}
-            className="w-full rounded-xl border border-[color:var(--ol-line)] p-3 text-sm"
-          />
-        </label>
-        {mcp && (
-          <label className="min-w-0 space-y-1">
-            <span className="block text-xs">{m.tag}</span>
-            <input
-              key={tag}
-              name="tag"
-              defaultValue={tag}
-              maxLength={100}
-              className="w-full rounded-xl border border-[color:var(--ol-line)] p-3 text-sm"
-            />
-          </label>
-        )}
-        <label className="min-w-0 space-y-1">
-          <span className="block text-xs">{m.sort}</span>
+        <label className="shrink-0">
+          <span className="sr-only">{m.sort}</span>
           <select
             key={sort}
             name="sort"
             defaultValue={sort}
-            className="rounded-xl border border-[color:var(--ol-line)] p-3 text-sm"
+            className="h-11 rounded-[12px] border border-[color:var(--ol-line)] bg-[color:var(--ol-surface)] px-3 text-sm"
           >
             <option value="newest">{m.newest}</option>
             <option value="name">{m.name}</option>
           </select>
         </label>
-        <button className="ol-mini-btn shrink-0">{c.search}</button>
-        {(filtered || invalidFilters || sort !== "newest") && (
-          <Link
-            href={mcp ? "/mcps" : "/skills?tab=packages"}
-            className="ol-mini-btn shrink-0"
-          >
-            {m.reset}
-          </Link>
-        )}
+        <button className="ol-mini-btn ol-mini-btn-primary h-11 shrink-0 px-5">{c.search}</button>
       </form>
-      <p className="text-xs text-[color:var(--ol-muted)]">{m.filterHint}</p>
+      {(!mcp || activeFilters.length > 0 || filtered || sort !== "newest") && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!mcp &&
+            PROVIDERS.map((p) => (
+              <Link
+                key={p || "all"}
+                data-provider={p}
+                href={href({ provider: p })}
+                aria-current={provider === p ? "true" : undefined}
+                className={`ol-filter-chip ${provider === p ? "active" : ""}`}
+              >
+                {p === "" ? t.allProviders : p === "claude" ? m.claude : m.codex}
+              </Link>
+            ))}
+          {activeFilters.map((f) => (
+            <Link
+              key={f.key}
+              href={href({ [f.key]: "" })}
+              className="ol-filter-chip active"
+              aria-label={`${t.removeFilter}: ${f.label}`}
+            >
+              {f.key === "capability" ? m.capability : m.tag}: {f.label}
+              <X size={12} aria-hidden />
+            </Link>
+          ))}
+          {(filtered || invalidFilters || sort !== "newest") && (
+            <Link href={mcp ? "/mcps" : "/skills"} className="ml-auto text-sm font-semibold text-[color:var(--ol-muted)] hover:text-[color:var(--ol-ink)]">
+              {m.reset}
+            </Link>
+          )}
+        </div>
+      )}
       {invalidFilters ? (
         <div className="ol-panel p-8" role="alert">
           <p>{m.invalidFilters}</p>
@@ -177,11 +176,11 @@ export async function ResourceDirectory({
       ) : !data ? (
         <div className="ol-panel p-8" role="alert">
           <p>{c.failed}</p>
-          <Link className="ol-mini-btn mt-4" href={pageURL(current)}>
+          <Link className="ol-mini-btn mt-4" href={here}>
             {c.retry}
           </Link>
         </div>
-      ) : !data.items.length ? (
+      ) : !data.items.length && !showPlatform ? (
         <div className="ol-panel p-10 text-center">
           <h2 className="text-lg font-bold">
             {filtered || current > 1 ? u.noResults : mcp ? c.mcpEmpty : c.empty}
@@ -194,99 +193,152 @@ export async function ResourceDirectory({
                 : c.emptyHint}
           </p>
           {(filtered || current > 1) && (
-            <Link
-              href={mcp ? "/mcps" : "/skills?tab=packages"}
-              className="ol-mini-btn mt-4"
-            >
+            <Link href={mcp ? "/mcps" : "/skills"} className="ol-mini-btn mt-4">
               {c.returnDirectory}
             </Link>
           )}
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {data.items.map((item) => (
-            <div
-              key={item.id}
-              className="ol-panel relative min-w-0 p-6 transition hover:border-[color:var(--ol-primary)]"
-            >
-              <div className="mb-5 flex items-center justify-between">
-                {mcp ? <Plug size={23} /> : <Package size={23} />}
-                <span className="ol-chip">
-                  {mcp ? "MCP" : item.versions[0]?.version}
+          {showPlatform && (
+            <div data-directory-card className={`${cardClass} border-[color:var(--ol-violet)]/35`}>
+              <div className="flex items-center gap-3">
+                <span className={`${tileClass} bg-[color:var(--ol-violet)]/10 text-[color:var(--ol-violet)]`}>
+                  <Plug size={19} aria-hidden />
+                </span>
+                <h2 className="min-w-0 flex-1 truncate text-[15.5px] font-bold">
+                  <Link
+                    href={withResourceReturn("/mcps/platform", back)}
+                    className="after:absolute after:inset-0 focus-visible:outline-none"
+                  >
+                    {c.platform}
+                  </Link>
+                </h2>
+                <span className="rounded-full bg-[color:var(--ol-violet)]/10 px-2 py-0.5 text-[11px] font-bold text-[color:var(--ol-violet)]">
+                  {t.official}
                 </span>
               </div>
-              <h2 className="break-words text-lg font-bold">{item.name}</h2>
-              <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[color:var(--ol-muted)]">
-                {item.description}
+              <p className="line-clamp-2 text-sm leading-relaxed text-[color:var(--ol-muted)]">
+                {c.platformHint}
               </p>
-              {!mcp && item.metadata?.publisher_name && (
-                <p className="mt-3 break-words text-xs text-[color:var(--ol-muted)]">
-                  {m.publisher_name}: {item.metadata.publisher_name}
-                </p>
-              )}
-              <div className="mt-5 flex flex-wrap gap-2">
-                {mcp && item.mcp_tool_name && (
-                  <code className="break-all text-xs text-[color:var(--ol-muted)]">
-                    {item.mcp_tool_name}
-                  </code>
-                )}
-                {!mcp &&
-                  item.versions[0]?.providers.map((p) => (
-                    <span key={p} className="ol-chip">
-                      {p}
-                    </span>
-                  ))}
-              </div>
-              <div className="mt-5 flex flex-wrap items-center gap-4">
-                <Link
-                  href={withResourceReturn(
-                    mcp
-                      ? `/mcps/services/${encodeURIComponent(item.slug ?? "")}`
-                      : `/skills/packages/${item.id}`,
-                    resourceReturnPath(pageURL(current), mcp),
-                  )}
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[color:var(--ol-primary)] after:absolute after:inset-0"
-                >
-                  {c.detail}
-                  <span className="sr-only"> {item.name}</span>
-                  <ArrowUpRight size={15} />
-                </Link>
-                {mcp && item.slug && (
-                  <Link
-                    href={mcpSectionHref(item.slug, "connect", pageURL(current))}
-                    className="relative z-10 inline-flex items-center gap-2 text-sm font-bold text-[color:var(--ol-primary)]"
-                  >
-                    <Plug size={15} />
-                    {c.mcpConnect}
-                    <span className="sr-only"> {item.name}</span>
-                  </Link>
-                )}
-              </div>
             </div>
-          ))}
+          )}
+          {data.items.map((item) => {
+            const latest = item.versions?.[0];
+            const versionLabel = packageVersionLabel(latest?.version);
+            const updated = dateLabel(latest?.created_at);
+            const detail = withResourceReturn(
+              mcp
+                ? `/mcps/services/${encodeURIComponent(item.slug ?? "")}`
+                : `/skills/packages/${item.id}`,
+              back,
+            );
+            return (
+              <div key={item.id} data-directory-card className={cardClass}>
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`${tileClass} ${
+                      mcp
+                        ? "bg-[color:var(--ol-violet)]/10 text-[color:var(--ol-violet)]"
+                        : "bg-[color:var(--ol-mint)] text-[color:var(--ol-primary)]"
+                    }`}
+                  >
+                    {mcp ? <Plug size={19} aria-hidden /> : <Package size={19} aria-hidden />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-[15.5px] font-bold">
+                      <Link
+                        href={detail}
+                        className="after:absolute after:inset-0 focus-visible:outline-none"
+                      >
+                        {item.name}
+                      </Link>
+                    </h2>
+                    {!mcp && item.metadata?.publisher_name && (
+                      <p
+                        className="truncate text-xs text-[color:var(--ol-muted)]"
+                        title={m.publisher_name}
+                      >
+                        {item.metadata.publisher_name}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <p className="line-clamp-2 text-sm leading-relaxed text-[color:var(--ol-muted)]">
+                  {item.description}
+                </p>
+                <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1 text-xs text-[color:var(--ol-muted)]">
+                  {mcp && item.mcp_tool_name && (
+                    <code className={`${tagClass} break-all font-mono`}>{item.mcp_tool_name}</code>
+                  )}
+                  {!mcp &&
+                    latest?.providers.map((p) => (
+                      <span key={p} className={tagClass}>
+                        {p === "claude" ? m.claude : p === "codex" ? m.codex : p}
+                      </span>
+                    ))}
+                  {!mcp && versionLabel && <span className={tagClass}>{versionLabel}</span>}
+                  <span className="flex-1" />
+                  {mcp && item.slug && (
+                    <Link
+                      href={mcpSectionHref(item.slug, "connect", here)}
+                      className="relative z-10 inline-flex items-center gap-1 font-bold text-[color:var(--ol-primary)] hover:underline"
+                    >
+                      <Plug size={13} aria-hidden />
+                      {c.mcpConnect}
+                      <span className="sr-only"> {item.name}</span>
+                    </Link>
+                  )}
+                  {!mcp && updated && (
+                    <span>
+                      {t.updated} <time dateTime={latest!.created_at}>{updated}</time>
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
-      {data && data.total > 12 && (
+      {data && pages.length > 0 && (
         <nav
           aria-label={mcp ? u.mcpBrowse : c.browse}
-          className="flex items-center justify-between"
+          className="flex items-center justify-center gap-1.5 pt-2"
         >
           {current > 1 ? (
-            <Link className="ol-mini-btn" href={pageURL(current - 1)}>
-              {c.previous}
+            <Link className="ol-pager-item" href={href({ page: current - 1 })} aria-label={c.previous}>
+              <ChevronLeft size={16} aria-hidden />
             </Link>
           ) : (
-            <span />
+            <span className="ol-pager-item opacity-40" aria-hidden>
+              <ChevronLeft size={16} />
+            </span>
           )}
-          <span className="text-sm">
-            {current} / {Math.ceil(data.total / 12)}
-          </span>
-          {current * 12 < data.total ? (
-            <Link className="ol-mini-btn" href={pageURL(current + 1)}>
-              {c.next}
+          {pages.map((n, i) =>
+            n === "gap" ? (
+              <span key={`gap-${i}`} className="px-1 text-sm text-[color:var(--ol-muted)]" aria-hidden>
+                …
+              </span>
+            ) : (
+              <Link
+                key={n}
+                data-page={n}
+                href={href({ page: n })}
+                aria-current={n === current ? "page" : undefined}
+                className={`ol-pager-item ${n === current ? "active" : ""}`}
+              >
+                {n}
+              </Link>
+            ),
+          )}
+          {current < totalPages ? (
+            <Link className="ol-pager-item" href={href({ page: current + 1 })} aria-label={c.next}>
+              <ChevronRight size={16} aria-hidden />
             </Link>
           ) : (
-            <span />
+            <span className="ol-pager-item opacity-40" aria-hidden>
+              <ChevronRight size={16} />
+            </span>
           )}
         </nav>
       )}

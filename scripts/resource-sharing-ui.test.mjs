@@ -814,7 +814,8 @@ test("directory passes filters to Core and preserves them through detail and pag
     () => element,
     {},
     async (c) => {
-      assert.equal(c.querySelector('select[name="provider"]').value, "claude");
+      assert.equal(c.querySelector('input[type="hidden"][name="provider"]').value, "claude");
+      assert.equal(c.querySelector('a[data-provider="claude"]').getAttribute("aria-current"), "true");
       const detail = [...c.querySelectorAll("a")].find((a) =>
         a.href.includes("/skills/packages/"),
       );
@@ -1226,4 +1227,126 @@ test("each MCP service card links to its client connection as the directory lead
       assert.equal(c.querySelector("a a"), null, "links are not nested");
     },
   );
+});
+
+const { ExtensionShell } = await import(
+  "../src/components/resources/extension-shell.tsx"
+);
+
+test("Skill and MCP live under one heading with type tabs and an optional catalog source", async () => {
+  const hrefs = (c) => [...c.querySelectorAll("a")].map((a) => new URL(a.href, "https://fixture.invalid"));
+  await mount(ExtensionShell, { locale: "en", type: "skill", source: "platform", catalogAvailable: false }, async (c) => {
+    assert.equal(c.querySelector("h1").textContent, "Skills & MCP");
+    const tabs = c.querySelector('nav[aria-label="Skill or MCP"]');
+    const links = [...tabs.querySelectorAll("a")];
+    assert.deepEqual(links.map((a) => new URL(a.href, "https://fixture.invalid").pathname), ["/skills", "/mcps"]);
+    assert.equal(links[0].getAttribute("aria-current"), "page");
+    assert.equal(links[1].getAttribute("aria-current"), null);
+    assert.equal(c.querySelector('nav[aria-label="Source"]'), null);
+    assert.ok(hrefs(c).some((u) => u.pathname === "/hub/skills"));
+  });
+  await mount(ExtensionShell, { locale: "en", type: "mcp", source: "catalog", catalogAvailable: true }, async (c) => {
+    const tabs = [...c.querySelectorAll('nav[aria-label="Skill or MCP"] a')];
+    assert.equal(tabs[1].getAttribute("aria-current"), "page");
+    assert.equal(new URL(tabs[0].href, "https://fixture.invalid").search, "?tab=catalog");
+    const sources = [...c.querySelectorAll('nav[aria-label="Source"] a')];
+    assert.deepEqual(sources.map((a) => a.getAttribute("href")), ["/mcps", "/mcps?tab=catalog"]);
+    assert.equal(sources[1].getAttribute("aria-current"), "page");
+    assert.ok(hrefs(c).some((u) => u.pathname === "/publish"));
+  });
+});
+
+test("Skill cards read as a catalog: no snapshot ids, no extra detail buttons, dated and attributed", async () => {
+  globalThis.resourceTestPublicFetch = async () => ({
+    items: [{
+      ...item,
+      description: "Pricing decisions",
+      metadata: { publisher_name: "Community sample" },
+      versions: [{ ...version, version: "snapshot-20261008-b9ba399dd88b", providers: ["claude", "codex"], created_at: "2026-10-08T10:23:34Z" }],
+    }],
+    total: 1,
+    page: 1,
+    size: 12,
+  });
+  const element = await ResourceDirectory({ locale: "en" });
+  await mount(() => element, {}, async (c) => {
+    assert.doesNotMatch(c.textContent, /snapshot-/);
+    assert.doesNotMatch(c.textContent, /View details/);
+    assert.doesNotMatch(c.textContent, /self-declared/);
+    assert.match(c.textContent, /Community sample/);
+    assert.match(c.textContent, /2026-10-08/);
+    const card = c.querySelector('a[href^="/skills/packages/"]');
+    assert.equal(card.textContent.trim().startsWith(item.name), true, "the package name is the card link");
+    assert.equal(c.querySelector('input[name="capability"]'), null);
+    assert.equal(c.querySelector('input[name="tag"]'), null);
+    assert.deepEqual([...c.querySelectorAll('a[data-provider]')].map((a) => a.dataset.provider), ["", "claude", "codex"]);
+  });
+});
+
+test("an active capability filter stays visible as a removable chip and survives a new search", async () => {
+  globalThis.resourceTestPublicFetch = async () => ({ items: [], total: 0, page: 1, size: 12 });
+  const element = await ResourceDirectory({ locale: "en", capability: "data/analysis", query: "sql" });
+  await mount(() => element, {}, async (c) => {
+    const hidden = c.querySelector('input[type="hidden"][name="capability"]');
+    assert.equal(hidden.value, "data/analysis");
+    const remove = [...c.querySelectorAll("a")].find((a) => a.textContent.includes("data/analysis"));
+    const target = new URL(remove.href, "https://fixture.invalid");
+    assert.equal(target.searchParams.get("capability"), null);
+    assert.equal(target.searchParams.get("q"), "sql");
+  });
+});
+
+test("the MCP directory opens with the platform MCP as its first card", async () => {
+  globalThis.resourceTestPublicFetch = async () => ({
+    items: [{ id: "svc-1", slug: "event-reader", name: "Event reader", description: "Reads events", connection_mode: "mcp_server", mcp_tool_name: "list_run_events" }],
+    total: 1, page: 1, size: 12,
+  });
+  const first = await ResourceDirectory({ locale: "en", mcp: true });
+  await mount(() => first, {}, async (c) => {
+    const cards = [...c.querySelectorAll("[data-directory-card]")];
+    assert.equal(cards.length, 2);
+    const platform = cards[0].querySelector("a");
+    assert.equal(new URL(platform.href, "https://fixture.invalid").pathname, "/mcps/platform");
+    assert.match(cards[0].textContent, /OpenLinker platform MCP/);
+    assert.match(cards[0].textContent, /Official/);
+    assert.match(cards[1].textContent, /list_run_events/);
+  });
+  const searched = await ResourceDirectory({ locale: "en", mcp: true, query: "event" });
+  await mount(() => searched, {}, async (c) => {
+    assert.equal(c.querySelectorAll("[data-directory-card]").length, 1);
+  });
+});
+
+test("directory pagination is numbered and keeps the current filters", async () => {
+  globalThis.resourceTestPublicFetch = async () => ({
+    items: [{ ...item, versions: [version], description: "fixture" }],
+    total: 60, page: 3, size: 12,
+  });
+  const element = await ResourceDirectory({ locale: "en", page: 3, provider: "codex" });
+  await mount(() => element, {}, async (c) => {
+    const pager = c.querySelector('nav[aria-label="Browse skill packages"]');
+    const pages = [...pager.querySelectorAll("a[data-page]")];
+    assert.deepEqual(pages.map((a) => a.dataset.page), ["1", "2", "3", "4", "5"]);
+    const current = pager.querySelector('[aria-current="page"]');
+    assert.equal(current.dataset.page, "3");
+    for (const a of pages) assert.equal(new URL(a.href, "https://fixture.invalid").searchParams.get("provider"), "codex");
+  });
+});
+
+test("Skill detail keeps reading on the left and the use summary in one side panel", async () => {
+  globalThis.resourceTestPublicFetch = async (path) =>
+    path.endsWith("/metadata")
+      ? { ...version, contents: { name: "fixture", description: "Reads things" }, visibility: "public", capability_ids: ["data/sql-query"] }
+      : { ...item, visibility: "public", versions: [version] };
+  const element = await PublicSkillPage({ packageId: item.id, versionId: version.id, returnTo: "/skills?tab=packages&q=x" });
+  await mount(() => element, {}, async (c) => {
+    const nav = c.querySelector('nav[aria-label="Detail navigation"]');
+    assert.equal(nav.querySelector('[aria-current="page"]').textContent, "Overview");
+    const summary = c.querySelector("aside#skill-overview");
+    assert.ok(summary, "the overview summary is a side panel");
+    const use = [...summary.querySelectorAll("a")].find((a) => a.textContent === "Associate Agent");
+    assert.equal(new URL(use.href, "https://fixture.invalid").pathname.endsWith("/use"), true);
+    assert.ok(summary.querySelector('a[href="/capabilities/data/sql-query"]'));
+    assert.equal([...c.querySelectorAll("header a")].filter((a) => a.textContent === "Associate Agent").length, 0);
+  });
 });

@@ -125,8 +125,9 @@ async function check(flag) {
       assert(skillRequests > before, "enabled sitemap must fetch the public catalog");
       const dom = new JSDOM(xml, { contentType: "text/xml" });
       const urls = [...dom.window.document.querySelectorAll("loc")].map((node) => node.textContent);
-      assert(urls.includes(`${origin}/skills/capabilities/smoke/public-skill`));
+      assert(urls.includes(`${origin}/capabilities/smoke/public-skill`));
       assert(urls.includes(`${origin}/privacy`));
+      for (const path of ["/mcps", "/capabilities"]) assert(urls.includes(`${origin}${path}`), path);
       assert(urls.every((url) => new URL(url).origin === origin));
       assert(urls.every((url) => !/\/(login|register|auth|my|tasks|wallet)(\/|$)/.test(new URL(url).pathname)));
       dom.window.close();

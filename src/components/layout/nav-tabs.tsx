@@ -16,16 +16,21 @@ interface NavItem {
   label: Record<Locale, string>;
   href: string;
   match: (pathname: string) => boolean;
+  current?: (pathname: string) => boolean;
 }
 
 const ITEMS: NavItem[] = [
   { label: { zh: "首页", en: "Home" }, href: "/", match: (p) => p === "/" },
-  { label: { zh: "Skill", en: "Skills" }, href: "/skills?tab=packages", match: (p) => p.startsWith("/skills") },
-  { label: { zh: "MCP", en: "MCP" }, href: "/mcps", match: (p) => p.startsWith("/mcps") },
+  {
+    label: { zh: "Skill 与 MCP", en: "Skills & MCP" },
+    href: "/skills",
+    match: (p) => p === "/skills" || p.startsWith("/skills/") || p === "/mcps" || p.startsWith("/mcps/"),
+    current: (p) => p === "/skills" || p === "/mcps",
+  },
   {
     label: { zh: "Agent 库", en: "Registry" },
     href: "/registry",
-    match: (p) => p.startsWith("/registry") || p.startsWith("/agents"),
+    match: (p) => p.startsWith("/registry") || p.startsWith("/agents") || p === "/capabilities" || p.startsWith("/capabilities/"),
   },
   {
     label: { zh: "接入", en: "Connect" },
@@ -88,7 +93,7 @@ export function NavTabs({ className, locale = "zh" }: { className?: string; loca
             key={item.href}
             href={item.href}
             className={cn(isActive && "active")}
-            aria-current={pathname === item.href.split("?")[0] ? "page" : undefined}
+            aria-current={(item.current ? item.current(pathname) : pathname === item.href.split("?")[0]) ? "page" : undefined}
           >
             <span className="ol-nav-label">{item.label[locale]}</span>
             <NavPendingDot locale={locale} />

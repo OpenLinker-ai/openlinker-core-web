@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowUpRight, Package, Plug, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 import { useApi } from "@/hooks/use-api";
@@ -142,6 +142,7 @@ function CatalogView({
     namespace: string;
     name: string;
   } | null>(known ? (initial?.entry ?? null) : null);
+  const detailRef = useRef<HTMLElement>(null);
   const { fetch, isAuthenticated, isLoading } = useApi();
   const me = useCatalogMe(registry, viewer);
   const list = useInfiniteQuery({
@@ -177,8 +178,10 @@ function CatalogView({
         }),
   );
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <section className="space-y-4" aria-label={copy.tab}>
+    <div
+      className={`grid items-start gap-6 ${selected ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]" : ""}`}
+    >
+      <section className="min-w-0 space-y-4" aria-label={copy.tab}>
         {me.data && (
           <CatalogPublisher
             key={`${registry}/${kind}`}
@@ -190,7 +193,7 @@ function CatalogView({
           />
         )}
         <form
-          className="flex gap-2"
+          className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             setQuery(draftQuery.trim());
@@ -200,7 +203,7 @@ function CatalogView({
           {registries.length > 1 && (
             <select
               aria-label={copy.tab}
-              className={`${inputClass} max-w-40`}
+              className="h-11 max-w-40 rounded-[12px] border border-[color:var(--ol-line)] bg-[color:var(--ol-surface)] px-3 text-sm"
               value={registry}
               onChange={(e) => {
                 setRegistry(e.target.value);
@@ -214,15 +217,23 @@ function CatalogView({
               ))}
             </select>
           )}
-          <input
-            className={inputClass}
-            value={draftQuery}
-            placeholder={copy.search}
-            aria-label={copy.search}
-            onChange={(e) => setDraftQuery(e.target.value)}
-          />
+          <label className="flex min-w-[200px] flex-1 items-center gap-2 rounded-[12px] border border-[color:var(--ol-line)] bg-[color:var(--ol-surface)] px-3 focus-within:border-[color:var(--ol-primary)]">
+            <Search
+              size={16}
+              className="shrink-0 text-[color:var(--ol-subtle)]"
+              aria-hidden
+            />
+            <input
+              className="h-11 w-full bg-transparent text-sm outline-none"
+              value={draftQuery}
+              placeholder={copy.search}
+              aria-label={copy.search}
+              maxLength={200}
+              onChange={(e) => setDraftQuery(e.target.value)}
+            />
+          </label>
           <button
-            className="ol-mini-btn"
+            className="ol-mini-btn ol-mini-btn-primary h-11 shrink-0 px-4"
             type="submit"
             aria-label={copy.search}
           >
@@ -237,37 +248,75 @@ function CatalogView({
         {list.isSuccess && items.length === 0 && (
           <p className="text-sm text-[color:var(--ol-muted)]">{copy.empty}</p>
         )}
-        <ul className="space-y-2">
+        <ul
+          className={`grid gap-3 ${selected ? "" : "md:grid-cols-2 xl:grid-cols-3"}`}
+        >
           {items.map((item) => {
             const active =
               selected?.namespace === item.namespace &&
               selected?.name === item.name;
             const mode = entryModeKey(item);
             return (
-              <li key={`${item.namespace}/${item.name}`}>
+              <li key={`${item.namespace}/${item.name}`} className="min-w-0">
                 <button
                   type="button"
                   aria-pressed={active}
-                  className={`ol-panel w-full p-4 text-left ${active ? "ring-2 ring-[color:var(--ol-primary)]" : ""}`}
-                  onClick={() =>
-                    setSelected({ namespace: item.namespace, name: item.name })
-                  }
+                  className={`ol-panel flex h-full w-full min-w-0 flex-col gap-3 p-5 text-left transition hover:border-[color:var(--ol-primary)] ${active ? "border-[color:var(--ol-primary)]! bg-[color:var(--ol-mint)]/40!" : ""}`}
+                  onClick={() => {
+                    setSelected({ namespace: item.namespace, name: item.name });
+                    if (window.matchMedia("(max-width: 1023px)").matches)
+                      requestAnimationFrame(() =>
+                        detailRef.current?.scrollIntoView({
+                          behavior: "smooth",
+                          block: "start",
+                        }),
+                      );
+                  }}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold">{item.title}</span>
-                    {mode && <span className="ol-chip">{copy[mode]}</span>}
-                    {(item.status === "deprecated" ||
-                      item.status === "deleted") && (
-                      <span className="ol-chip">{copy[item.status]}</span>
-                    )}
-                  </div>
-                  <div className="mt-1 text-xs text-[color:var(--ol-muted)]">
-                    {item.namespace}
-                  </div>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`grid size-10 shrink-0 place-items-center rounded-[12px] ${
+                        kind === "mcp"
+                          ? "bg-[color:var(--ol-violet)]/10 text-[color:var(--ol-violet)]"
+                          : "bg-[color:var(--ol-mint)] text-[color:var(--ol-primary)]"
+                      }`}
+                    >
+                      {kind === "mcp" ? (
+                        <Plug size={19} aria-hidden />
+                      ) : (
+                        <Package size={19} aria-hidden />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15.5px] font-bold">
+                        {item.title}
+                      </span>
+                      <span className="block truncate text-xs text-[color:var(--ol-muted)]">
+                        {item.namespace}
+                      </span>
+                    </span>
+                  </span>
                   {item.description && (
-                    <p className="mt-2 line-clamp-2 text-sm text-[color:var(--ol-muted)]">
+                    <span className="line-clamp-2 text-sm leading-relaxed text-[color:var(--ol-muted)]">
                       {item.description}
-                    </p>
+                    </span>
+                  )}
+                  {(mode ||
+                    item.status === "deprecated" ||
+                    item.status === "deleted") && (
+                    <span className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                      {mode && (
+                        <span className="rounded-md bg-[color:var(--ol-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-[color:var(--ol-muted)]">
+                          {copy[mode]}
+                        </span>
+                      )}
+                      {(item.status === "deprecated" ||
+                        item.status === "deleted") && (
+                        <span className="rounded-md bg-[color:var(--ol-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-[color:var(--ol-muted)]">
+                          {copy[item.status]}
+                        </span>
+                      )}
+                    </span>
                   )}
                 </button>
               </li>
@@ -285,7 +334,21 @@ function CatalogView({
           </button>
         )}
       </section>
-      <section aria-live="polite">
+      <section
+        ref={detailRef}
+        aria-live="polite"
+        className={selected ? "relative order-first min-w-0 scroll-mt-44 lg:sticky lg:top-24 lg:order-none" : "hidden"}
+      >
+        {selected && (
+          <button
+            type="button"
+            aria-label={copy.close}
+            className="absolute right-3 top-3 z-10 grid size-8 place-items-center rounded-full text-[color:var(--ol-muted)] transition hover:bg-[color:var(--ol-soft)] hover:text-[color:var(--ol-ink)]"
+            onClick={() => setSelected(null)}
+          >
+            <X size={16} aria-hidden />
+          </button>
+        )}
         {selected &&
           (kind === "skills" ? (
             <SkillPanel
@@ -435,7 +498,7 @@ function SkillPanel({
   };
   return (
     <article className="ol-panel space-y-5 p-6">
-      <header>
+      <header className="pr-8">
         <h2 className="text-xl font-black">{skillTitle(detail.data)}</h2>
         <div className="flex flex-wrap items-center gap-2 text-xs text-[color:var(--ol-muted)]">
           {entry.namespace}
@@ -735,7 +798,7 @@ function ServerPanel({
   };
   return (
     <article className="ol-panel space-y-5 p-6">
-      <header>
+      <header className="pr-8">
         <h2 className="text-xl font-black">
           {s.title || `${entry.namespace}/${entry.name}`}
         </h2>
