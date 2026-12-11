@@ -12,9 +12,6 @@ export const extensionDirectoryMessages: Record<
     typeNav: string;
     skillTab: string;
     mcpTab: string;
-    sourceNav: string;
-    platformSource: string;
-    catalogSource: string;
     allProviders: string;
     official: string;
     updated: string;
@@ -33,9 +30,6 @@ export const extensionDirectoryMessages: Record<
     typeNav: "Skill 或 MCP",
     skillTab: "Skill",
     mcpTab: "MCP",
-    sourceNav: "来源",
-    platformSource: "平台发布",
-    catalogSource: "Registry 目录",
     allProviders: "全部环境",
     official: "官方",
     updated: "更新于",
@@ -53,9 +47,6 @@ export const extensionDirectoryMessages: Record<
     typeNav: "Skill or MCP",
     skillTab: "Skills",
     mcpTab: "MCP",
-    sourceNav: "Source",
-    platformSource: "Published here",
-    catalogSource: "Registry catalog",
     allProviders: "All runtimes",
     official: "Official",
     updated: "Updated",

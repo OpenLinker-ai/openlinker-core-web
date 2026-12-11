@@ -1233,25 +1233,23 @@ const { ExtensionShell } = await import(
   "../src/components/resources/extension-shell.tsx"
 );
 
-test("Skill and MCP live under one heading with type tabs and an optional catalog source", async () => {
+test("Skill and MCP live under one heading with type tabs and one list", async () => {
   const hrefs = (c) => [...c.querySelectorAll("a")].map((a) => new URL(a.href, "https://fixture.invalid"));
-  await mount(ExtensionShell, { locale: "en", type: "skill", source: "platform", catalogAvailable: false }, async (c) => {
+  await mount(ExtensionShell, { locale: "en", type: "skill" }, async (c) => {
     assert.equal(c.querySelector("h1").textContent, "Skills & MCP");
     const tabs = c.querySelector('nav[aria-label="Skill or MCP"]');
     const links = [...tabs.querySelectorAll("a")];
     assert.deepEqual(links.map((a) => new URL(a.href, "https://fixture.invalid").pathname), ["/skills", "/mcps"]);
     assert.equal(links[0].getAttribute("aria-current"), "page");
     assert.equal(links[1].getAttribute("aria-current"), null);
-    assert.equal(c.querySelector('nav[aria-label="Source"]'), null);
+    assert.equal(c.querySelectorAll("nav").length, 1);
     assert.ok(hrefs(c).some((u) => u.pathname === "/hub/skills"));
   });
-  await mount(ExtensionShell, { locale: "en", type: "mcp", source: "catalog", catalogAvailable: true }, async (c) => {
+  await mount(ExtensionShell, { locale: "en", type: "mcp" }, async (c) => {
     const tabs = [...c.querySelectorAll('nav[aria-label="Skill or MCP"] a')];
     assert.equal(tabs[1].getAttribute("aria-current"), "page");
-    assert.equal(new URL(tabs[0].href, "https://fixture.invalid").search, "?tab=catalog");
-    const sources = [...c.querySelectorAll('nav[aria-label="Source"] a')];
-    assert.deepEqual(sources.map((a) => a.getAttribute("href")), ["/mcps", "/mcps?tab=catalog"]);
-    assert.equal(sources[1].getAttribute("aria-current"), "page");
+    assert.equal(new URL(tabs[0].href, "https://fixture.invalid").search, "");
+    assert.equal(c.querySelectorAll("nav").length, 1);
     assert.ok(hrefs(c).some((u) => u.pathname === "/publish"));
   });
 });

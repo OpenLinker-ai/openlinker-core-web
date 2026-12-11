@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { resourceDirectoryQuery } from "@/lib/resource-sharing.mjs";
 import { Topbar } from "@/components/layout/topbar";
 import { ResourceDirectory } from "@/components/resources/resource-directory";
@@ -20,17 +19,13 @@ export default async function Page({
     searchParams,
     fetchCatalogRegistries(),
   ]);
-  const catalogAvailable = registries.length > 0;
-  if (sp.tab === "catalog" && !catalogAvailable) redirect("/mcps");
-  const catalog = sp.tab === "catalog";
+  const catalog = registries.length > 0;
   return (
     <>
       <Topbar />
       <ExtensionShell
         locale={locale}
         type="mcp"
-        source={catalog ? "catalog" : "platform"}
-        catalogAvailable={catalogAvailable}
       >
         {catalog ? (
           <CatalogBrowser

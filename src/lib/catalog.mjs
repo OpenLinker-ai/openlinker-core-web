@@ -78,6 +78,7 @@ export function serverCard(item) {
     description: server.description,
     mode: item.mode,
     status: item.status,
+    source: entrySourceKey(item),
   };
 }
 
@@ -389,4 +390,50 @@ function utf8Prefix(text, maxBytes) {
     used += size;
   }
   return out;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function entrySourceKey(entry) {
+  if (typeof entry?.upstream === "string" && entry.upstream) return "sourceThirdParty";
+  const meta = entry?._meta ?? {};
+  if (entry?.managed === true || meta["ai.openlinker/legacy"] || meta["ai.openlinker/metadata"])
+    return "sourcePlatformUser";
+  return null;
+}
+
+export function catalogBindingPath(registry, kind, namespace, name, version) {
+  if (!version) throw new Error("version required");
+  return `${catalogEntryPath(registry, kind, namespace, name, version)}/bindings`;
+}
+
+function agentId(id) {
+  if (!UUID.test(id ?? "")) throw new Error("invalid agent");
+  return id;
+}
+
+export function skillBindingPayload({ agentId: id, digest, expectedBindingId }) {
+  if (!DIGEST.test(digest ?? "")) throw new Error("invalid digest");
+  const out = { agent_id: agentId(id), digest };
+  if (expectedBindingId !== undefined) out.expected_binding_id = expectedBindingId;
+  return out;
+}
+
+export function mcpBindingPayload({ agentId: id, toolName, credential, acknowledged, remote, expectedBindingId }) {
+  const tool = String(toolName ?? "").trim();
+  if (!tool || tool.length > 120) throw new Error("tool required");
+  if (acknowledged !== true) throw new Error("consent required");
+  const out = { agent_id: agentId(id), tool_name: tool, acknowledged: true };
+  const key = String(credential ?? "").trim();
+  if (key) out.endpoint_auth_header = key;
+  if (Number.isInteger(remote) && remote >= 0) out.remote = remote;
+  if (expectedBindingId !== undefined) out.expected_binding_id = expectedBindingId;
+  return out;
+}
+
+export function runtimeAgents(payload) {
+  const items = Array.isArray(payload) ? payload : Array.isArray(payload?.items) ? payload.items : [];
+  return items
+    .filter((a) => a?.connection_mode === "runtime" && a.lifecycle_status === "active" && typeof a.id === "string")
+    .map((a) => ({ id: a.id, name: String(a.name ?? a.id) }));
 }

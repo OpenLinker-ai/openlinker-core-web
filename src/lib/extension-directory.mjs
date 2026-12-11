@@ -2,11 +2,10 @@ const CAPABILITY_ROOT = "/capabilities";
 const CAPABILITY_PARAMS = ["category", "q", "sort", "page"];
 const CAPABILITY_SORTS = new Set(["order", "category_asc", "name_asc", "category"]);
 
-export function extensionTabs(type, source) {
-  const suffix = source === "catalog" ? "?tab=catalog" : "";
+export function extensionTabs(type) {
   return [
-    { type: "skill", href: "/skills" + suffix, current: type === "skill" },
-    { type: "mcp", href: "/mcps" + suffix, current: type === "mcp" },
+    { type: "skill", href: "/skills", current: type === "skill" },
+    { type: "mcp", href: "/mcps", current: type === "mcp" },
   ];
 }
 

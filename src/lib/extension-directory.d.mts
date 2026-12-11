@@ -1,8 +1,6 @@
 export type ExtensionType = "skill" | "mcp";
-export type ExtensionSource = "platform" | "catalog";
 export function extensionTabs(
   type: ExtensionType,
-  source: ExtensionSource,
 ): { type: ExtensionType; href: string; current: boolean }[];
 export function capabilityPath(id: string): string;
 export function legacyCapabilityTarget(segments: string[] | undefined): string;

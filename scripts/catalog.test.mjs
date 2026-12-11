@@ -24,6 +24,11 @@ import {
   legacyCatalogHref,
   catalogQueryKey,
   skillTitle,
+  entrySourceKey,
+  catalogBindingPath,
+  skillBindingPayload,
+  mcpBindingPayload,
+  runtimeAgents,
 } from "../src/lib/catalog.mjs";
 
 test("list paths stay under the Core catalog proxy and encode every value", () => {
@@ -233,6 +238,7 @@ test("MCP cards read the server document", () => {
       description: "Forecasts",
       mode: "registered",
       status: "active",
+      source: null,
     },
   );
   assert.deepEqual(
@@ -525,4 +531,64 @@ test("tool discovery failures keep Core's stage and status in both languages", a
     }
   }
   assert.equal(/\p{Script=Han}/u.test(mcpDiscoveryFailureText(http.reason, catalogMessages.en)), false);
+});
+
+test("entries say where they come from: third-party mirrors and platform users", () => {
+  assert.equal(entrySourceKey({ upstream: "cloudflare-skills" }), "sourceThirdParty");
+  assert.equal(entrySourceKey({ managed: true }), "sourcePlatformUser");
+  assert.equal(entrySourceKey({ _meta: { "ai.openlinker/legacy": {} } }), "sourcePlatformUser");
+  assert.equal(entrySourceKey({ mode: "hosted" }), null);
+  assert.equal(entrySourceKey({ upstream: "" }), null);
+  assert.equal(entrySourceKey(null), null);
+  assert.equal(serverCard({ name: "ai.exa/exa", upstream: "mcp-official" }).source, "sourceThirdParty");
+});
+
+test("binding paths stay under one catalog version", () => {
+  assert.equal(
+    catalogBindingPath("openlinker", "skills", "com.cloudflare", "agents-sdk", "1.0.0"),
+    "/api/v1/catalog/registries/openlinker/skills/com.cloudflare/agents-sdk/versions/1.0.0/bindings",
+  );
+  assert.equal(
+    catalogBindingPath("openlinker", "mcp", "io.github.x", "weather", "1.0.0"),
+    "/api/v1/catalog/registries/openlinker/mcp/servers/io.github.x/weather/versions/1.0.0/bindings",
+  );
+  assert.throws(() => catalogBindingPath("openlinker", "skills", "ns", "n", ""));
+});
+
+test("a skill binding names one Agent and the exact catalog digest", () => {
+  const digest = `sha256:${"a".repeat(64)}`;
+  const agent = "4a163c4a-16e8-41f2-b68a-c8a6518d6261";
+  assert.deepEqual(skillBindingPayload({ agentId: agent, digest }), { agent_id: agent, digest });
+  assert.deepEqual(skillBindingPayload({ agentId: agent, digest, expectedBindingId: "" }), { agent_id: agent, digest, expected_binding_id: "" });
+  assert.throws(() => skillBindingPayload({ agentId: "", digest }));
+  assert.throws(() => skillBindingPayload({ agentId: agent, digest: "sha256:zz" }));
+});
+
+test("an MCP binding requires a tool and explicit consent, and sends a credential only when given", () => {
+  const agent = "4a163c4a-16e8-41f2-b68a-c8a6518d6261";
+  assert.deepEqual(
+    mcpBindingPayload({ agentId: agent, toolName: " forecast ", credential: "  ", acknowledged: true }),
+    { agent_id: agent, tool_name: "forecast", acknowledged: true },
+  );
+  assert.deepEqual(
+    mcpBindingPayload({ agentId: agent, toolName: "forecast", credential: " key ", acknowledged: true, remote: 1 }),
+    { agent_id: agent, tool_name: "forecast", acknowledged: true, endpoint_auth_header: "key", remote: 1 },
+  );
+  assert.throws(() => mcpBindingPayload({ agentId: agent, toolName: "", acknowledged: true }));
+  assert.throws(() => mcpBindingPayload({ agentId: agent, toolName: "forecast", acknowledged: false }));
+  assert.throws(() => mcpBindingPayload({ agentId: "", toolName: "forecast", acknowledged: true }));
+});
+
+test("only active Runtime Agents can receive catalog skills and tools", () => {
+  const list = {
+    items: [
+      { id: "a", name: "Writer", connection_mode: "runtime", lifecycle_status: "active" },
+      { id: "b", name: "Weather", connection_mode: "mcp_server", lifecycle_status: "active" },
+      { id: "c", name: "Old", connection_mode: "runtime", lifecycle_status: "disabled" },
+      { id: "d", name: "Http", connection_mode: "direct_http", lifecycle_status: "active" },
+    ],
+  };
+  assert.deepEqual(runtimeAgents(list), [{ id: "a", name: "Writer" }]);
+  assert.deepEqual(runtimeAgents([list.items[0]]), [{ id: "a", name: "Writer" }]);
+  assert.deepEqual(runtimeAgents(undefined), []);
 });
