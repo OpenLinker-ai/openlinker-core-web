@@ -21,6 +21,7 @@ import {
   entryModeKey,
   mcpDiscoveryFailureText,
   mcpBindingPayload,
+  platformMcpTool,
   mcpDiscoveryOutcome,
   licenseText,
   remoteTransportKey,
@@ -86,6 +87,8 @@ type Draft = {
   mcp_transport: string;
   endpoint_auth_header_name: string;
   remotes: { type: string; url: string }[];
+  platform_agent_id?: string;
+  platform_tool?: { name: string; title: string; description: string };
 };
 
 const inputClass =
@@ -708,6 +711,7 @@ function ServerPanel({
     latest.data.status === "deprecated" || latest.data.status === "deleted";
   const draftCode = errorCode(draft.error);
   const chosen = agentId || agents.data?.[0]?.id || "";
+  const platform = platformMcpTool(draft.data);
   const discover = async () => {
     if (!draft.data) return;
     setDiscovering(true);
@@ -752,8 +756,8 @@ function ServerPanel({
           method: "POST",
           body: mcpBindingPayload({
             agentId: chosen,
-            toolName: form.toolName,
-            credential: form.credential,
+            toolName: platform ? platform.toolName : form.toolName,
+            credential: platform ? "" : form.credential,
             acknowledged: form.acknowledged,
           }),
         },
@@ -826,7 +830,13 @@ function ServerPanel({
               value={chosen}
               onChange={setAgentId}
             />
-            {draft.data.endpoint_auth_header_name && (
+            {platform && (
+              <p className="text-sm" aria-label={copy.tool}>
+                <span className="ol-chip">{platform.title || platform.toolName}</span>{" "}
+                <code>{platform.toolName}</code>
+              </p>
+            )}
+            {!platform && draft.data.endpoint_auth_header_name && (
               <input
                 className={inputClass}
                 type="password"
@@ -839,31 +849,33 @@ function ServerPanel({
                 }
               />
             )}
-            <div className="flex gap-2">
-              <input
-                className={inputClass}
-                list={`tools-${entry.name}`}
-                aria-label={copy.tool}
-                placeholder={copy.tool}
-                value={form.toolName}
-                onChange={(e) => setForm({ ...form, toolName: e.target.value })}
-                required
-              />
-              <datalist id={`tools-${entry.name}`}>
-                {tools.map((t) => (
-                  <option key={t} value={t} />
-                ))}
-              </datalist>
-              <button
-                className="ol-mini-btn shrink-0"
-                type="button"
-                onClick={discover}
-                disabled={discovering}
-              >
-                {discovering ? copy.discovering : copy.discover}
-              </button>
-            </div>
-            {discovery && (
+            {!platform && (
+              <div className="flex gap-2">
+                <input
+                  className={inputClass}
+                  list={`tools-${entry.name}`}
+                  aria-label={copy.tool}
+                  placeholder={copy.tool}
+                  value={form.toolName}
+                  onChange={(e) => setForm({ ...form, toolName: e.target.value })}
+                  required
+                />
+                <datalist id={`tools-${entry.name}`}>
+                  {tools.map((t) => (
+                    <option key={t} value={t} />
+                  ))}
+                </datalist>
+                <button
+                  className="ol-mini-btn shrink-0"
+                  type="button"
+                  onClick={discover}
+                  disabled={discovering}
+                >
+                  {discovering ? copy.discovering : copy.discover}
+                </button>
+              </div>
+            )}
+            {!platform && discovery && (
               <p
                 role={discovery.kind === "found" ? "status" : "alert"}
                 className={

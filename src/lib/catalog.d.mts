@@ -193,6 +193,10 @@ export function skillBindingPayload(input: {
   digest: string;
   expectedBindingId?: string;
 }): { agent_id: string; digest: string; expected_binding_id?: string };
+export function platformMcpTool(
+  draft: { platform_agent_id?: string; platform_tool?: { name?: string; title?: string } } | null | undefined,
+): { agentId: string; toolName: string; title: string } | null;
+
 export function mcpBindingPayload(input: {
   agentId: string;
   toolName: string;
