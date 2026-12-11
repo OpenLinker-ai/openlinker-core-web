@@ -86,6 +86,7 @@ export function serverCard(
   description?: string;
   mode?: string;
   status?: string;
+  source: "sourceThirdParty" | "sourcePlatformUser" | null;
 } | null;
 export function draftErrorKey(
   code: string,
@@ -177,3 +178,34 @@ export function catalogQueryKey(
     | undefined,
 ): string;
 export function skillTitle(item: { name?: string; display_name?: unknown } | null | undefined): string;
+
+export type CatalogSourceKey = "sourceThirdParty" | "sourcePlatformUser";
+export function entrySourceKey(entry: unknown): CatalogSourceKey | null;
+export function catalogBindingPath(
+  registry: string,
+  kind: CatalogKind,
+  namespace: string,
+  name: string,
+  version: string,
+): string;
+export function skillBindingPayload(input: {
+  agentId: string;
+  digest: string;
+  expectedBindingId?: string;
+}): { agent_id: string; digest: string; expected_binding_id?: string };
+export function mcpBindingPayload(input: {
+  agentId: string;
+  toolName: string;
+  credential?: string;
+  acknowledged: boolean;
+  remote?: number;
+  expectedBindingId?: string;
+}): {
+  agent_id: string;
+  tool_name: string;
+  acknowledged: true;
+  endpoint_auth_header?: string;
+  remote?: number;
+  expected_binding_id?: string;
+};
+export function runtimeAgents(payload: unknown): { id: string; name: string }[];

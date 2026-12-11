@@ -10,14 +10,14 @@ import {
   packageVersionLabel,
 } from "../src/lib/extension-directory.mjs";
 
-test("Skill and MCP share one entry whose tabs keep the chosen source", () => {
-  assert.deepEqual(extensionTabs("skill", "platform"), [
+test("Skill and MCP share one entry with one list per type", () => {
+  assert.deepEqual(extensionTabs("skill"), [
     { type: "skill", href: "/skills", current: true },
     { type: "mcp", href: "/mcps", current: false },
   ]);
-  assert.deepEqual(extensionTabs("mcp", "catalog"), [
-    { type: "skill", href: "/skills?tab=catalog", current: false },
-    { type: "mcp", href: "/mcps?tab=catalog", current: true },
+  assert.deepEqual(extensionTabs("mcp"), [
+    { type: "skill", href: "/skills", current: false },
+    { type: "mcp", href: "/mcps", current: true },
   ]);
 });
 

@@ -11,6 +11,7 @@ import { getApiBaseUrlForPath } from "@/lib/api-root";
 import { catalogErrorText } from "@/lib/catalog-errors";
 import type { Locale } from "@/lib/i18n";
 import {
+  catalogBindingPath,
   catalogEntryPath,
   catalogQueryKey,
   skillTitle,
@@ -19,12 +20,14 @@ import {
   draftErrorKey,
   entryModeKey,
   mcpDiscoveryFailureText,
+  mcpBindingPayload,
   mcpDiscoveryOutcome,
-  importPayload,
   licenseText,
-  registrationPayload,
   remoteTransportKey,
+  runtimeAgents,
   serverCard,
+  skillBindingPayload,
+  entrySourceKey,
   type CatalogKind,
 } from "@/lib/catalog.mjs";
 import { catalogMessages } from "@/messages/catalog";
@@ -37,6 +40,8 @@ import {
 
 type Registry = { name: string; audience: string; personalized: boolean };
 type SkillItem = {
+  upstream?: string;
+  managed?: boolean;
   namespace: string;
   name: string;
   display_name?: string;
@@ -171,6 +176,7 @@ function CatalogView({
           description: s.description,
           mode: s.mode,
           status: s.status,
+          source: entrySourceKey(s),
         }))
       : (p.servers ?? []).flatMap((s) => {
           const card = serverCard(s);
@@ -255,7 +261,6 @@ function CatalogView({
             const active =
               selected?.namespace === item.namespace &&
               selected?.name === item.name;
-            const mode = entryModeKey(item);
             return (
               <li key={`${item.namespace}/${item.name}`} className="min-w-0">
                 <button
@@ -301,13 +306,13 @@ function CatalogView({
                       {item.description}
                     </span>
                   )}
-                  {(mode ||
+                  {(item.source ||
                     item.status === "deprecated" ||
                     item.status === "deleted") && (
                     <span className="mt-auto flex flex-wrap gap-1.5 pt-1">
-                      {mode && (
+                      {item.source && (
                         <span className="rounded-md bg-[color:var(--ol-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-[color:var(--ol-muted)]">
-                          {copy[mode]}
+                          {copy[item.source]}
                         </span>
                       )}
                       {(item.status === "deprecated" ||
@@ -394,9 +399,10 @@ function SkillPanel({
   const { fetch, token } = useApi();
   const [version, setVersion] = useState("");
   const [file, setFile] = useState("");
-  const [providers, setProviders] = useState<string[]>(["codex"]);
-  const [imported, setImported] = useState<string>("");
+  const [agentId, setAgentId] = useState("");
+  const [boundAgent, setBoundAgent] = useState("");
   const [busy, setBusy] = useState(false);
+  const agents = useRuntimeAgents(viewer, signedIn);
   const detail = useQuery({
     queryKey: [viewer, "catalog-skill", registry, entry.namespace, entry.name],
     queryFn: () =>
@@ -467,29 +473,20 @@ function SkillPanel({
   if (!detail.data) return null;
   const v = ver.data;
   const license = v ? licenseText(v.license) : null;
-  const redistributable =
-    v?.license?.kind === "spdx" ||
-    (v?.license?.kind === "custom" && v.license.approved);
-  const runImport = async () => {
-    if (!v?.artifact?.digest) return;
+  const chosen = agentId || agents.data?.[0]?.id || "";
+  const runBind = async () => {
+    if (!v?.artifact?.digest || !chosen) return;
     setBusy(true);
     try {
-      const res = await fetch<{ id: string }>(
-        "/api/v1/creator/skill-packages/registry-imports",
+      await fetch(
+        catalogBindingPath(registry, "skills", entry.namespace, entry.name, current),
         {
           method: "POST",
-          body: importPayload({
-            registry,
-            namespace: entry.namespace,
-            name: entry.name,
-            version: current,
-            digest: v.artifact.digest,
-            providers,
-          }),
+          body: skillBindingPayload({ agentId: chosen, digest: v.artifact.digest }),
         },
       );
-      setImported(res.id);
-      toast.success(copy.imported);
+      setBoundAgent(chosen);
+      toast.success(copy.bound);
     } catch (error) {
       toast.error(catalogErrorText(error, locale, copy.failed));
     } finally {
@@ -518,7 +515,7 @@ function SkillPanel({
           onChange={(e) => {
             setVersion(e.target.value);
             setFile("");
-            setImported("");
+            setBoundAgent("");
           }}
         >
           {versions.map((x) => (
@@ -586,51 +583,29 @@ function SkillPanel({
               <p className="text-sm text-[color:var(--ol-muted)]">
                 {copy.signIn}
               </p>
-            ) : imported ? (
-              <Link className={primaryClass} href={`/hub/skills/${imported}`}>
-                {copy.openLibrary}
-                <ArrowUpRight size={15} />
-              </Link>
+            ) : boundAgent ? (
+              <AgentLink locale={locale} agentId={boundAgent} />
             ) : (
-              <>
-                <fieldset className="flex gap-4 text-sm">
-                  <legend className="sr-only">{copy.providers}</legend>
-                  {["codex", "claude"].map((p) => (
-                    <label key={p} className="flex items-center gap-1">
-                      <input
-                        type="checkbox"
-                        checked={providers.includes(p)}
-                        onChange={(e) =>
-                          setProviders(
-                            e.target.checked
-                              ? [...providers, p]
-                              : providers.filter((x) => x !== p),
-                          )
-                        }
-                      />
-                      {p === "codex" ? "Codex" : "Claude"}
-                    </label>
-                  ))}
-                </fieldset>
-                {!redistributable && (
-                  <p className="text-xs text-[color:var(--ol-muted)]">
-                    {copy.privateOnly}
-                  </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <AgentSelect
+                  locale={locale}
+                  agents={agents.data}
+                  value={chosen}
+                  onChange={setAgentId}
+                />
+                {chosen && (
+                  <button
+                    className={primaryClass}
+                    type="button"
+                    disabled={
+                      busy || v.core_compatible === false || Boolean(v.yanked)
+                    }
+                    onClick={runBind}
+                  >
+                    {busy ? copy.binding : copy.bindTo}
+                  </button>
                 )}
-                <button
-                  className={primaryClass}
-                  type="button"
-                  disabled={
-                    busy ||
-                    providers.length === 0 ||
-                    v.core_compatible === false ||
-                    Boolean(v.yanked)
-                  }
-                  onClick={runImport}
-                >
-                  {busy ? copy.importing : copy.import}
-                </button>
-              </>
+              </div>
             )}
           </div>
         </>
@@ -666,11 +641,9 @@ function ServerPanel({
   const copy = catalogMessages[locale];
   const { fetch } = useApi();
   const [form, setForm] = useState({
-    slug: "",
-    name: "",
-    tags: "",
     toolName: "",
     credential: "",
+    acknowledged: false,
   });
   const [tools, setTools] = useState<string[]>([]);
   const [discovery, setDiscovery] = useState<{
@@ -680,7 +653,9 @@ function ServerPanel({
   } | null>(null);
   const [discovering, setDiscovering] = useState(false);
   const [agentId, setAgentId] = useState("");
+  const [boundAgent, setBoundAgent] = useState("");
   const [busy, setBusy] = useState(false);
+  const agents = useRuntimeAgents(viewer, signedIn);
   const latest = useQuery({
     queryKey: [viewer, "catalog-server", registry, entry.namespace, entry.name],
     queryFn: () =>
@@ -717,18 +692,11 @@ function ServerPanel({
     ],
     enabled: signedIn && Boolean(latest.data?.version),
     retry: false,
-    queryFn: async () => {
-      const d = await fetch<Draft>(
+    queryFn: () =>
+      fetch<Draft>(
         `${catalogEntryPath(registry, "mcp", entry.namespace, entry.name, latest.data!.version)}/registration-draft`,
         { cache: "no-store" },
-      );
-      setForm((f) => ({
-        ...f,
-        slug: f.slug || d.slug,
-        name: f.name || d.name,
-      }));
-      return d;
-    },
+      ),
   });
   if (latest.isError)
     return (
@@ -739,13 +707,7 @@ function ServerPanel({
   const inactive =
     latest.data.status === "deprecated" || latest.data.status === "deleted";
   const draftCode = errorCode(draft.error);
-  const base = catalogEntryPath(
-    registry,
-    "mcp",
-    entry.namespace,
-    entry.name,
-    latest.data.version,
-  );
+  const chosen = agentId || agents.data?.[0]?.id || "";
   const discover = async () => {
     if (!draft.data) return;
     setDiscovering(true);
@@ -784,14 +746,27 @@ function ServerPanel({
   const submit = async () => {
     setBusy(true);
     try {
-      const res = await fetch<{ agent: { id: string } }>(
-        `${base}/registrations`,
-        { method: "POST", body: registrationPayload(form) },
+      await fetch(
+        catalogBindingPath(registry, "mcp", entry.namespace, entry.name, latest.data!.version),
+        {
+          method: "POST",
+          body: mcpBindingPayload({
+            agentId: chosen,
+            toolName: form.toolName,
+            credential: form.credential,
+            acknowledged: form.acknowledged,
+          }),
+        },
       );
-      setAgentId(res.agent.id);
-      toast.success(copy.registered);
+      setBoundAgent(chosen);
+      toast.success(copy.bound);
     } catch (error) {
-      toast.error(catalogErrorText(error, locale, copy.failed));
+      const outcome = mcpDiscoveryOutcome({ error });
+      toast.error(
+        outcome.reason
+          ? mcpDiscoveryFailureText(outcome.reason, copy)
+          : catalogErrorText(error, locale, copy.failed),
+      );
     } finally {
       setBusy(false);
     }
@@ -835,14 +810,8 @@ function ServerPanel({
       <div className="space-y-3 border-t border-[color:var(--ol-line)] pt-4">
         {!signedIn ? (
           <p className="text-sm text-[color:var(--ol-muted)]">{copy.signIn}</p>
-        ) : agentId ? (
-          <Link
-            className={primaryClass}
-            href={`/hub/agents/${agentId}/settings`}
-          >
-            {copy.openAgent}
-            <ArrowUpRight size={15} />
-          </Link>
+        ) : boundAgent ? (
+          <AgentLink locale={locale} agentId={boundAgent} />
         ) : draft.data && !inactive ? (
           <form
             className="grid gap-3"
@@ -851,29 +820,11 @@ function ServerPanel({
               void submit();
             }}
           >
-            <input
-              className={inputClass}
-              aria-label={copy.slug}
-              placeholder={copy.slug}
-              value={form.slug}
-              onChange={(e) => setForm({ ...form, slug: e.target.value })}
-              required
-            />
-            <input
-              className={inputClass}
-              aria-label={copy.name}
-              placeholder={copy.name}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
-            <input
-              className={inputClass}
-              aria-label={copy.tags}
-              placeholder={copy.tags}
-              value={form.tags}
-              onChange={(e) => setForm({ ...form, tags: e.target.value })}
-              required
+            <AgentSelect
+              locale={locale}
+              agents={agents.data}
+              value={chosen}
+              onChange={setAgentId}
             />
             {draft.data.endpoint_auth_header_name && (
               <input
@@ -934,8 +885,24 @@ function ServerPanel({
                 {discovery.kind === "failed" && copy.discoverFailed.replace("{reason}", discovery.message)}
               </p>
             )}
-            <button className={primaryClass} type="submit" disabled={busy}>
-              {busy ? copy.registering : copy.submit}
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={form.acknowledged}
+                onChange={(e) =>
+                  setForm({ ...form, acknowledged: e.target.checked })
+                }
+                required
+              />
+              {copy.acknowledge}
+            </label>
+            <button
+              className={primaryClass}
+              type="submit"
+              disabled={busy || !chosen || !form.acknowledged}
+            >
+              {busy ? copy.binding : copy.bindTo}
             </button>
           </form>
         ) : null}
@@ -951,5 +918,78 @@ function ServerPanel({
         />
       )}
     </article>
+  );
+}
+
+function useRuntimeAgents(viewer: string, enabled: boolean) {
+  const { fetch } = useApi();
+  return useQuery({
+    queryKey: [viewer, "catalog-runtime-agents"],
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      try {
+        return runtimeAgents(
+          await fetch<unknown>("/api/v1/creator/agents?limit=100&offset=0", {
+            cache: "no-store",
+            signOutOnUnauthorized: false,
+          }),
+        );
+      } catch {
+        return [];
+      }
+    },
+  });
+}
+
+function AgentSelect({
+  locale,
+  agents,
+  value,
+  onChange,
+}: {
+  locale: Locale;
+  agents: { id: string; name: string }[] | undefined;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const copy = catalogMessages[locale];
+  if (!agents) return null;
+  if (agents.length === 0)
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm text-[color:var(--ol-muted)]">
+        {copy.noRuntimeAgent}
+        <Link className="ol-mini-btn" href="/publish">
+          {copy.connectAgent}
+          <ArrowUpRight size={14} />
+        </Link>
+      </p>
+    );
+  return (
+    <select
+      className={`${inputClass} max-w-64`}
+      aria-label={copy.agent}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {agents.map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function AgentLink({ locale, agentId }: { locale: Locale; agentId: string }) {
+  const copy = catalogMessages[locale];
+  return (
+    <Link
+      className={primaryClass}
+      href={`/hub/agents/${agentId}/onboarding#agent-resources`}
+    >
+      {copy.openAgent}
+      <ArrowUpRight size={15} />
+    </Link>
   );
 }

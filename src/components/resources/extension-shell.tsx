@@ -2,34 +2,21 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Package, Plug } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
-import {
-  extensionTabs,
-  type ExtensionSource,
-  type ExtensionType,
-} from "@/lib/extension-directory.mjs";
+import { extensionTabs, type ExtensionType } from "@/lib/extension-directory.mjs";
 import { extensionDirectoryMessages } from "@/messages/extension-directory";
 import { resourceSharingMessages } from "@/messages/resource-sharing";
 
 export function ExtensionShell({
   locale,
   type,
-  source,
-  catalogAvailable,
   children,
 }: {
   locale: Locale;
   type: ExtensionType;
-  source: ExtensionSource;
-  catalogAvailable: boolean;
   children?: ReactNode;
 }) {
   const t = extensionDirectoryMessages[locale];
   const c = resourceSharingMessages[locale];
-  const base = type === "mcp" ? "/mcps" : "/skills";
-  const sources: [ExtensionSource, string, string][] = [
-    ["platform", t.platformSource, base],
-    ["catalog", t.catalogSource, `${base}?tab=catalog`],
-  ];
   return (
     <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 md:pt-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -58,7 +45,7 @@ export function ExtensionShell({
           aria-label={t.typeNav}
           className="inline-flex rounded-[14px] border border-[color:var(--ol-line)] bg-[color:var(--ol-surface)] p-1"
         >
-          {extensionTabs(type, source).map((tab) => (
+          {extensionTabs(type).map((tab) => (
             <Link
               key={tab.type}
               href={tab.href}
@@ -74,20 +61,6 @@ export function ExtensionShell({
             </Link>
           ))}
         </nav>
-        {catalogAvailable && (
-          <nav aria-label={t.sourceNav} className="flex flex-wrap gap-2">
-            {sources.map(([key, label, href]) => (
-              <Link
-                key={key}
-                href={href}
-                aria-current={source === key ? "page" : undefined}
-                className={`ol-filter-chip ${source === key ? "active" : ""}`}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
-        )}
       </div>
       <div className="mt-6">{children}</div>
     </main>

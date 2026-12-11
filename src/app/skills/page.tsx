@@ -1,4 +1,4 @@
-import { permanentRedirect, redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import { resourceDirectoryQuery } from "@/lib/resource-sharing.mjs";
 import { legacySkillsTarget } from "@/lib/extension-directory.mjs";
 import { ResourceDirectory } from "@/components/resources/resource-directory";
@@ -31,17 +31,13 @@ export default async function SkillsPage({
     getLocale(),
     fetchCatalogRegistries(),
   ]);
-  const catalogAvailable = registries.length > 0;
-  if (raw.tab === "catalog" && !catalogAvailable) redirect("/skills");
-  const catalog = raw.tab === "catalog";
+  const catalog = registries.length > 0;
   return (
     <>
       <Topbar />
       <ExtensionShell
         locale={locale}
         type="skill"
-        source={catalog ? "catalog" : "platform"}
-        catalogAvailable={catalogAvailable}
       >
         {catalog ? (
           <CatalogBrowser
