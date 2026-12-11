@@ -28,6 +28,7 @@ import {
   catalogBindingPath,
   skillBindingPayload,
   mcpBindingPayload,
+  platformMcpTool,
   runtimeAgents,
 } from "../src/lib/catalog.mjs";
 
@@ -577,6 +578,19 @@ test("an MCP binding requires a tool and explicit consent, and sends a credentia
   assert.throws(() => mcpBindingPayload({ agentId: agent, toolName: "", acknowledged: true }));
   assert.throws(() => mcpBindingPayload({ agentId: agent, toolName: "forecast", acknowledged: false }));
   assert.throws(() => mcpBindingPayload({ agentId: "", toolName: "forecast", acknowledged: true }));
+});
+
+test("a platform MCP entry binds its own Agent's tool without a credential", () => {
+  const agent = "4c1d9f9e-2b6a-4f5e-9d2c-7f3b8a1e6d5c";
+  assert.deepEqual(
+    platformMcpTool({ platform_agent_id: agent, platform_tool: { name: " forecast ", title: "Forecast" } }),
+    { agentId: agent, toolName: "forecast", title: "Forecast" },
+  );
+  assert.equal(platformMcpTool({ endpoint_auth_header_name: "Authorization" }), null);
+  assert.equal(platformMcpTool({ platform_agent_id: "not-a-uuid", platform_tool: { name: "forecast" } }), null);
+  assert.equal(platformMcpTool({ platform_agent_id: agent, platform_tool: { name: "  " } }), null);
+  assert.equal(platformMcpTool({ platform_agent_id: agent }), null);
+  assert.equal(platformMcpTool(null), null);
 });
 
 test("only active Runtime Agents can receive catalog skills and tools", () => {

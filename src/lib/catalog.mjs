@@ -431,6 +431,15 @@ export function mcpBindingPayload({ agentId: id, toolName, credential, acknowled
   return out;
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function platformMcpTool(draft) {
+  const id = draft?.platform_agent_id;
+  const name = String(draft?.platform_tool?.name ?? "").trim();
+  if (typeof id !== "string" || !uuidPattern.test(id) || !name) return null;
+  return { agentId: id, toolName: name, title: String(draft.platform_tool.title ?? "") };
+}
+
 export function runtimeAgents(payload) {
   const items = Array.isArray(payload) ? payload : Array.isArray(payload?.items) ? payload.items : [];
   return items
