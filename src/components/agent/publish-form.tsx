@@ -627,7 +627,7 @@ function EndpointSection({
           runtimeTitle: "Runtime Worker",
           runtimeBody: (
             <>
-              使用 Go、TypeScript 或 Python SDK 直接运行 Agent。Runtime Worker 会发现专用 mTLS Runtime，并负责可靠连接、恢复和结果提交；生产环境需要持久化 Runtime Store。已有 HTTP、命令、Codex 或 A2A 服务时，可暂用 Agent Node Adapter。
+              使用 Go、TypeScript 或 Python SDK 直接运行 Agent。Runtime Worker 会发现专用 mTLS Runtime，并负责可靠连接、恢复和结果提交；生产环境需要持久化 Runtime Store。已有 HTTP、命令、A2A 服务，或本机的 Codex、Claude、Gemini CLI 时，可暂用 Agent Node Adapter。
             </>
           ),
           httpsOrLoopback: "调用端点 URL（HTTPS 或本地回环 HTTP）",
@@ -647,7 +647,7 @@ function EndpointSection({
           runtimeTitle: "Runtime Worker",
           runtimeBody: (
             <>
-              Run the Agent directly with the Go, TypeScript, or Python SDK. Runtime Worker discovers the mTLS Runtime and owns reliable connectivity, recovery, and result delivery; production requires a durable Store. Existing HTTP, command, Codex, or A2A backends can temporarily use Agent Node Adapter.
+              Run the Agent directly with the Go, TypeScript, or Python SDK. Runtime Worker discovers the mTLS Runtime and owns reliable connectivity, recovery, and result delivery; production requires a durable Store. Existing HTTP, command, or A2A backends, and a local Codex, Claude, or Gemini CLI, can temporarily use Agent Node Adapter.
             </>
           ),
           httpsOrLoopback: "Endpoint URL (HTTPS or local loopback HTTP)",

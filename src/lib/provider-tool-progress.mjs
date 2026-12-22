@@ -8,6 +8,7 @@
 const PROVIDER_NAMES = {
   codex: "Codex",
   claude: "Claude",
+  acp: "Agent",
 };
 
 const TOOL_LABELS = {

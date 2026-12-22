@@ -29,6 +29,14 @@ test("Claude tool progress gets the same readable rows as Codex", () => {
   }
 });
 
+test("tools of an ACP agent such as Gemini CLI get the same rows without naming a product", () => {
+  const started = providerToolProgressPresentation(event("acp", "started", "command"), "zh");
+  assert.equal(started?.title, "正在运行命令");
+  assert.equal(started?.detail, "Agent 已启动工具，正在等待结果。");
+  assert.equal(providerToolProgressPresentation(event("acp", "completed", "tool"), "en")?.detail, "Agent received the tool result.");
+  assert.equal(providerToolProgressPresentation(event("acp", "failed", "mcp_tool"), "en")?.title, "MCP tool failed");
+});
+
 test("Claude's built-in tools (Read, Edit, Grep …) are named, not dropped", () => {
   assert.equal(providerToolProgressPresentation(event("claude", "started", "tool"), "zh")?.title, "正在调用工具");
   assert.equal(providerToolProgressPresentation(event("claude", "completed", "tool"), "en")?.title, "Tool call completed");
