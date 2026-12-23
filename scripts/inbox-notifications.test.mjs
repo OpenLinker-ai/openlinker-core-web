@@ -305,6 +305,16 @@ for (const status of [404, 500]) {
   });
 }
 
+test("N3 an empty notification inbox says so without alert wording", async (t) => {
+  expireFeatureCache();
+  inboxFetch({ presence: true, pages: { "": { items: [], unread: 0 } } });
+  const container = await inbox(t);
+  assert.equal(rows(container).length, 0);
+  assert.match(container.textContent, /No notifications\./);
+  assert.doesNotMatch(container.textContent, /alert/i);
+  assert.equal(buttonByText(container, "Mark all read").disabled, true);
+});
+
 test("the Chinese inbox uses the same structure", async (t) => {
   expireFeatureCache();
   globalThis.presenceTest.locale = "zh";

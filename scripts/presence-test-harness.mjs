@@ -111,6 +111,14 @@ export async function installHarness({ mocks = {}, url = "https://web.example.te
   ]) {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: dom.window[key] });
   }
+  dom.window.matchMedia = (query) => ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  dom.window.HTMLElement.prototype.scrollTo = () => {};
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.presenceTest = {
     session: { jwt: "test-jwt", user: { id: "owner", email: "owner@example.test" } },
@@ -121,12 +129,18 @@ export async function installHarness({ mocks = {}, url = "https://web.example.te
 
   const { act, createElement } = await import("react");
   const { createRoot } = await import("react-dom/client");
+  const { SessionContext } = await import("next-auth/react");
 
   async function render(t, element) {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
-    await act(async () => root.render(element));
+    const session = {
+      data: globalThis.presenceTest.session,
+      status: globalThis.presenceTest.session ? "authenticated" : "unauthenticated",
+      update: async () => null,
+    };
+    await act(async () => root.render(createElement(SessionContext.Provider, { value: session }, element)));
     t.after(async () => {
       await act(async () => root.unmount());
       container.remove();

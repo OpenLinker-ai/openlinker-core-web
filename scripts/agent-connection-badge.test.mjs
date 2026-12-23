@@ -69,7 +69,7 @@ function listPage(item) {
     total: 1,
     limit: 25,
     offset: 0,
-    counts: { total: 1, online: 1, offline: 0, degraded: 0, disabled: 0, review: 0, public: 1, unlisted: 0, private: 0 },
+    counts: { total: 1, online: 1, public: 1, unlisted: 0, private: 0, pending: 0 },
   };
 }
 
