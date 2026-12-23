@@ -11,6 +11,7 @@ import {
 import { ApiError, apiFetchAuthed } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
 
 export async function generateMetadata() {
   const locale = await getLocale();
@@ -31,6 +32,7 @@ export default async function RunDetailAliasPage({
   if (!session) redirect(`/login?callbackUrl=/run/${encodeURIComponent(id)}`);
 
   const encodedID = encodeURIComponent(id);
+  const featuresPromise = getPlatformFeatures();
   let run: RunDetailData;
   let artifacts: RunArtifactData[] = [];
   let messages: RunMessageData[] = [];
@@ -55,6 +57,7 @@ export default async function RunDetailAliasPage({
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
+  const features = await featuresPromise;
 
   return (
     <>
@@ -62,7 +65,13 @@ export default async function RunDetailAliasPage({
       <main className="mx-auto max-w-7xl px-6 pb-16 pt-8">
         <MyWorkspaceSwitcher locale={locale} />
         <div className="mt-6">
-          <RunDetail locale={locale} run={run} artifacts={artifacts} messages={messages} />
+          <RunDetail
+            locale={locale}
+            run={run}
+            artifacts={artifacts}
+            messages={messages}
+            presenceEnabled={features.agentPresence}
+          />
         </div>
       </main>
     </>

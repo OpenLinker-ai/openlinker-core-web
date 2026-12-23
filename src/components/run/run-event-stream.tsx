@@ -4,6 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useApi } from "@/hooks/use-api";
+import {
+  isHostLockWaitEvent,
+  runEventWaitPhase,
+  type RunEventWaitPhase,
+} from "@/lib/agent-presence.mjs";
 import { API_BASE_URL } from "@/lib/api";
 import {
   browserLifecyclePresentation,
@@ -18,6 +23,7 @@ import {
   streamStateLabel as localizedStreamStateLabel,
 } from "@/lib/i18n-labels";
 import { providerToolProgressPresentation } from "@/lib/provider-tool-progress.mjs";
+import { agentPresenceMessages } from "@/messages/agent-presence";
 
 type RunEvent = {
   event_id: string;
@@ -57,11 +63,13 @@ export function RunEventStream({
   runId,
   enabled,
   fallbackStatus,
+  onWaitPhaseChange,
 }: {
   locale?: Locale;
   runId: string;
   enabled: boolean;
   fallbackStatus: string;
+  onWaitPhaseChange?: (phase: RunEventWaitPhase) => void;
 }) {
   const { token } = useApi();
   const [events, setEvents] = useState<RunEvent[]>([]);
@@ -187,6 +195,13 @@ export function RunEventStream({
     return demoEvents(runId, fallbackStatus);
   }, [enabled, events, fallbackStatus, runId]);
   const visibleGap = enabled && streamGap?.runId === runId ? streamGap.gap : null;
+  const waitPhase = useMemo<RunEventWaitPhase>(
+    () => (enabled ? runEventWaitPhase(events, runId) : "queued"),
+    [enabled, events, runId],
+  );
+  useEffect(() => {
+    onWaitPhaseChange?.(waitPhase);
+  }, [onWaitPhaseChange, waitPhase]);
   const effectiveState: StreamState = !enabled ? "idle" : token ? state : "connecting";
 
   return (
@@ -625,6 +640,15 @@ function eventMeta(event: RunEvent, locale: Locale): {
         tone: "bg-[color:var(--ol-blue-soft)] text-[color:var(--ol-blue)]",
       };
     case "run.status.changed":
+      if (isHostLockWaitEvent(event)) {
+        const copy = agentPresenceMessages[locale].hostLockEvent;
+        return {
+          title: copy.title,
+          detail: copy.detail,
+          icon: "refresh",
+          tone: "bg-[color:var(--ol-blue-soft)] text-[color:var(--ol-blue)]",
+        };
+      }
       {
         const providerTool = providerToolProgressPresentation(event.payload, locale);
         if (providerTool) return providerTool;
