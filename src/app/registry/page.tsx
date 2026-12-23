@@ -25,6 +25,7 @@ import { SidePromo } from "@/components/market/side-promo";
 import { AgentCard } from "@/components/market/agent-card";
 import { Pagination } from "@/components/market/pagination";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
 import {
   fetchSkills,
   indexSkillTranslations,
@@ -92,6 +93,7 @@ export default async function MarketPage({
   params.set("page", String(page));
   params.set("size", String(PAGE_SIZE));
   const skillCatalogPromise = fetchSkills().catch(() => []);
+  const featuresPromise = getPlatformFeatures();
 
   let data: MarketResponse;
   let loadFailed = false;
@@ -104,6 +106,7 @@ export default async function MarketPage({
   }
 
   const skillTranslations = indexSkillTranslations(await skillCatalogPromise);
+  const features = await featuresPromise;
 
   const totalPages = Math.max(1, Math.ceil(data.total / data.size));
   const copy =
@@ -181,6 +184,7 @@ export default async function MarketPage({
                     }}
                     active={page === 1 && idx === 0}
                     locale={locale}
+                    presenceEnabled={features.agentPresence}
                   />
                 ))}
               </div>

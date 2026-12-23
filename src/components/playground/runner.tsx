@@ -8,6 +8,7 @@ import type { SkillTrial } from "@/lib/skill-association";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { AgentConnectionBadge } from "@/components/agent/agent-connection-badge";
 import { RunEventStream } from "@/components/run/run-event-stream";
 import type { BrowserObservationSnapshot } from "@/components/run/browser-observation";
 import { AgentMarkdown } from "@/components/ui/agent-markdown";
@@ -66,6 +67,7 @@ interface AgentInfo {
   price_per_call_cents: number;
   tags: string[];
   creator: { display_name: string };
+  connection_state?: string;
 }
 
 interface Props {
@@ -79,6 +81,7 @@ interface Props {
   inputSchema?: Record<string, unknown>;
   autorun?: boolean;
   skillTrial?: SkillTrial;
+  presenceEnabled?: boolean;
   locale?: Locale;
 }
 
@@ -102,6 +105,7 @@ export function PlaygroundRunner({
   inputMode = "auto",
   autorun = false,
   skillTrial,
+  presenceEnabled = false,
   locale = "zh",
 }: Props) {
   const copy = useMemo(
@@ -638,6 +642,7 @@ export function PlaygroundRunner({
           <Icon name="bot" size="sm" />
           <span className="max-w-52 truncate">{agent.name}</span>
         </span>
+        <AgentConnectionBadge enabled={presenceEnabled} state={agent.connection_state} locale={locale} />
         <button
           type="button"
           aria-label={copy.sessionNoteLabel}
