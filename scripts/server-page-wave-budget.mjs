@@ -10,6 +10,7 @@ export const REQUIRED_PAGE_BUDGETS = new Map([
 const COMMON_DEPENDENT_WAVE_ALLOWLIST = new Map([
   ["src/app/(creator)/hub/agents/[id]/delivery/history/page.tsx#AgentDeliveryHistoryPage", 2],
   ["src/app/(creator)/hub/agents/[id]/runs/page.tsx#AgentRunsPage", 2],
+  ["src/app/(creator)/hub/agents/[id]/settings/page.tsx#AgentSettingsPage", 2],
   ["src/app/(user)/playground/[slug]/page.tsx#fetchPlaygroundAgent", 2],
 ]);
 
