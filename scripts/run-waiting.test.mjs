@@ -7,6 +7,7 @@ import {
   installHarness,
   json,
   recordFetch,
+  requestedPaths,
 } from "./presence-test-harness.mjs";
 
 const { act, createElement, render, settle } = await installHarness();
@@ -274,8 +275,12 @@ for (const [presence, expected] of [
 ]) {
   test(`W13 the run page follows the discovery switch (${JSON.stringify(presence)})`, async (t) => {
     expireFeatureCache();
-    streamFetch(run({ waiting_reason: "full" }), presence);
+    const stream = streamFetch(run({ waiting_reason: "full" }), presence);
     const container = await render(t, await RunPage({ params: Promise.resolve({ id: runId }) }));
     assert.deepEqual(notices(container), expected);
+    assert.ok(
+      !requestedPaths(stream.calls).some((entry) => /\/api\/v1\/notifications|\/owner-settings/.test(entry)),
+      requestedPaths(stream.calls).join("\n"),
+    );
   });
 }

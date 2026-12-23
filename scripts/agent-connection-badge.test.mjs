@@ -7,6 +7,7 @@ import {
   installHarness,
   json,
   recordFetch,
+  requestedPaths,
 } from "./presence-test-harness.mjs";
 
 const { createElement, render } = await installHarness();
@@ -174,7 +175,7 @@ for (const [presence, expected] of [
 ]) {
   test(`B8 pages follow the discovery switch (${JSON.stringify(presence)})`, async (t) => {
     expireFeatureCache();
-    pageFetch(presence);
+    const calls = pageFetch(presence);
     const states = (container) => badges(container).map((node) => node.getAttribute("data-connection-state"));
 
     const detail = await render(t, await AgentDetailPage({ params: Promise.resolve({ slug: "runtime-agent" }) }));
@@ -191,5 +192,10 @@ for (const [presence, expected] of [
 
     const creator = await render(t, await CreatorAgentsPage({ searchParams: Promise.resolve({}) }));
     assert.deepEqual(states(creator), expected.creator);
+
+    assert.ok(
+      !requestedPaths(calls).some((entry) => /\/api\/v1\/notifications|\/owner-settings/.test(entry)),
+      requestedPaths(calls).join("\n"),
+    );
   });
 }
