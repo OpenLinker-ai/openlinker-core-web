@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useApi } from "@/hooks/use-api";
 import { localizedErrorMessage } from "@/lib/api";
+import { DELIVERY_EVENT_OPTIONS } from "@/lib/delivery-events";
 import type { Locale } from "@/lib/i18n";
 
 import type { DeliveryTarget } from "./types";
@@ -45,11 +46,6 @@ const TYPE_HINTS: Record<"webhook" | "slack", { label: Record<Locale, string>; p
   },
 };
 
-const DELIVERY_EVENT_OPTIONS = [
-  { value: "run.completed", label: { zh: "完成", en: "Completed" }, hint: { zh: "运行成功完成后通知", en: "Notify after a run completes successfully" } },
-  { value: "run.failed", label: { zh: "失败", en: "Failed" }, hint: { zh: "失败、超时或异常时通知", en: "Notify on failure, timeout, or exception" } },
-  { value: "run.canceled", label: { zh: "取消", en: "Canceled" }, hint: { zh: "用户或协议客户端取消时通知", en: "Notify when a user or protocol client cancels" } },
-] as const;
 
 const DEFAULT_DELIVERY_EVENTS = DELIVERY_EVENT_OPTIONS.map((option) => option.value);
 

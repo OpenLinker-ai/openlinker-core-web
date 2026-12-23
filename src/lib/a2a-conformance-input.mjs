@@ -26,11 +26,31 @@ export function a2aConformanceMessageParts(sample, agent) {
   }
 
   const publishedExample = firstPublishedExample(agentRecord.examples);
-  const input = publishedExample ?? schemaObjectFixture(schema, text);
+  const input = publishedExample ?? schemaObjectFixture(schema, { text, url: conformanceURL, budget: Infinity });
   const preferredField = preferredTextField(schema);
   if (preferredField) input[preferredField] = text;
   return [{ kind: "data", data: input }];
 }
+
+export function apiSnippetSampleInput(agent) {
+  const agentRecord = recordOrEmpty(agent);
+  const publishedExample = firstPublishedExample(agentRecord.examples);
+  if (publishedExample) return publishedExample;
+  const schema = recordOrEmpty(recordOrEmpty(agentRecord.capability).input_schema);
+  if (!isObjectSchema(schema)) return undefined;
+  const options = { text: sampleText, url: sampleURL, budget: sampleValueBudget };
+  const input = schemaObjectFixture(schema, options);
+  if (options.budget < 0) return undefined;
+  if (Object.keys(input).length === 0) {
+    const field = preferredTextField(schema);
+    if (field) input[field] = sampleText;
+  }
+  return input;
+}
+
+const sampleText = "your_value";
+const sampleURL = "https://example.com";
+const sampleValueBudget = 200;
 
 function firstPublishedExample(value) {
   if (!Array.isArray(value)) return null;
@@ -41,19 +61,24 @@ function firstPublishedExample(value) {
   return null;
 }
 
-function schemaObjectFixture(schema, text) {
+const conformanceURL = "https://example.com/openlinker-a2a-conformance";
+
+function schemaObjectFixture(schema, options) {
   const properties = recordOrEmpty(schema.properties);
   const required = Array.isArray(schema.required)
     ? schema.required.filter((value) => typeof value === "string")
     : [];
   const fixture = {};
   for (const field of required) {
-    fixture[field] = schemaValueFixture(properties[field], text);
+    if (options.budget < 0) break;
+    fixture[field] = schemaValueFixture(properties[field], options);
   }
   return fixture;
 }
 
-function schemaValueFixture(value, text) {
+function schemaValueFixture(value, options) {
+  options.budget -= 1;
+  if (options.budget < 0) return null;
   const schema = recordOrEmpty(value);
   if (Object.hasOwn(schema, "const")) return cloneJSON(schema.const);
   if (Object.hasOwn(schema, "default")) return cloneJSON(schema.default);
@@ -61,8 +86,8 @@ function schemaValueFixture(value, text) {
   if (Array.isArray(schema.enum) && schema.enum.length > 0) return cloneJSON(schema.enum[0]);
   if (schemaAllowsType(schema, "string")) {
     return schema.format === "uri" || schema.format === "url"
-      ? "https://example.com/openlinker-a2a-conformance"
-      : text;
+      ? options.url
+      : options.text;
   }
   if (schemaAllowsType(schema, "integer")) {
     return Number.isFinite(schema.minimum) ? Math.ceil(schema.minimum) : 1;
@@ -73,10 +98,18 @@ function schemaValueFixture(value, text) {
   if (schemaAllowsType(schema, "boolean")) return false;
   if (schemaAllowsType(schema, "array")) {
     const count = Number.isInteger(schema.minItems) && schema.minItems > 0 ? schema.minItems : 0;
-    return Array.from({ length: count }, () => schemaValueFixture(schema.items, text));
+    if (count > options.budget) {
+      options.budget = -1;
+      return [];
+    }
+    const items = [];
+    for (let index = 0; index < count && options.budget >= 0; index += 1) {
+      items.push(schemaValueFixture(schema.items, options));
+    }
+    return items;
   }
   if (schemaAllowsType(schema, "object") || isPlainRecord(schema.properties)) {
-    return schemaObjectFixture(schema, text);
+    return schemaObjectFixture(schema, options);
   }
   return null;
 }
