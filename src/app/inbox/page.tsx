@@ -4,12 +4,15 @@ import Link from "next/link";
 import {
   InboxCenter,
   type AvailabilityAlert,
+  type NotificationPage,
 } from "@/components/inbox/inbox-center";
 import { Topbar } from "@/components/layout/topbar";
 import { MyWorkspaceSwitcher } from "@/components/my/workspace-switcher";
 import { apiFetchAuthed } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
+import { agentPresenceMessages } from "@/messages/agent-presence";
 
 export async function generateMetadata() {
   const locale = await getLocale();
@@ -22,7 +25,7 @@ export default async function InboxPage() {
   const session = await auth();
   if (!session) redirect("/login?callbackUrl=/inbox");
   const locale = await getLocale();
-  const copy =
+  const alertCopy =
     locale === "zh"
       ? {
           my: "我的",
@@ -36,15 +39,27 @@ export default async function InboxPage() {
           heading: "Agent availability alerts",
           lead: "This inbox only shows availability alerts for Agents you manage. Probe failures and recoveries can be marked as read and opened in the related Agent setup.",
         };
-  const availabilityAlerts = await apiFetchAuthed<{
-    items: AvailabilityAlert[];
-    total: number;
-    unread: number;
-  }>("/api/v1/creator/availability-alerts").catch(() => ({
-    items: [] as AvailabilityAlert[],
-    total: 0,
-    unread: 0,
-  }));
+  const features = await getPlatformFeatures();
+  const [availabilityAlerts, notifications] = await Promise.all([
+    apiFetchAuthed<{
+      items: AvailabilityAlert[];
+      total: number;
+      unread: number;
+    }>("/api/v1/creator/availability-alerts").catch(() => ({
+      items: [] as AvailabilityAlert[],
+      total: 0,
+      unread: 0,
+    })),
+    features.agentPresence
+      ? apiFetchAuthed<NotificationPage>("/api/v1/notifications")
+          .then((page) => (Array.isArray(page?.items) ? page : null))
+          .catch(() => null)
+      : null,
+  ]);
+  const recordCopy = agentPresenceMessages[locale].inbox;
+  const copy = notifications
+    ? { ...alertCopy, heading: recordCopy.heading, lead: recordCopy.lead }
+    : alertCopy;
 
   return (
     <>
@@ -69,7 +84,11 @@ export default async function InboxPage() {
         <MyWorkspaceSwitcher className="mt-6" locale={locale} />
 
         <div className="mt-8">
-          <InboxCenter availabilityAlerts={availabilityAlerts.items} locale={locale} />
+          <InboxCenter
+            availabilityAlerts={availabilityAlerts.items}
+            notifications={notifications}
+            locale={locale}
+          />
         </div>
       </main>
     </>
