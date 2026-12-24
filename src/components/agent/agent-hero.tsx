@@ -11,6 +11,7 @@
  * 完全静态展示，无交互；Server Component 友好。
  */
 
+import { AgentConnectionBadge } from "@/components/agent/agent-connection-badge";
 import type { Locale } from "@/lib/i18n";
 
 interface AgentHeroProps {
@@ -23,6 +24,8 @@ interface AgentHeroProps {
   tags: string[];
   createdAt: string;
   availabilityLabel?: string;
+  presenceEnabled?: boolean;
+  connectionState?: string;
   locale?: Locale;
   readiness?: {
     listed?: boolean;
@@ -94,6 +97,8 @@ export function AgentHero({
   tags,
   createdAt,
   availabilityLabel = "未验证",
+  presenceEnabled = false,
+  connectionState,
   locale = "zh",
   readiness,
   skills,
@@ -212,6 +217,12 @@ export function AgentHero({
         <span className={`ol-chip ${callableChip.className} h-[30px] px-3 text-[13px]`}>
           {callableChip.label}
         </span>
+        <AgentConnectionBadge
+          enabled={presenceEnabled}
+          state={connectionState}
+          locale={locale}
+          className="h-[30px] px-3 text-[13px]"
+        />
         <span className={`ol-chip ${verifiedChip.className} h-[30px] px-3 text-[13px]`}>
           {verifiedChip.label}
         </span>

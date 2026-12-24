@@ -4,11 +4,13 @@
 export async function watchRunStatus({
   runId,
   status,
+  liveState,
   fetchRun,
   onChange,
   signal,
   pause = abortablePause,
 }) {
+  let previousLiveState = liveState;
   while (!signal.aborted) {
     const startedAt = Date.now();
     try {
@@ -21,6 +23,20 @@ export async function watchRunStatus({
         onChange();
         return;
       }
+      if (previousLiveState) {
+        const changed =
+          normalizeLiveValue(run.dispatch_state) !== normalizeLiveValue(previousLiveState.dispatch_state) ||
+          normalizeLiveValue(run.cancel_state) !== normalizeLiveValue(previousLiveState.cancel_state) ||
+          normalizeLiveValue(run.attempt_count) !== normalizeLiveValue(previousLiveState.attempt_count) ||
+          normalizeLiveValue(run.active_attempt_id) !== normalizeLiveValue(previousLiveState.active_attempt_id);
+        previousLiveState = {
+          dispatch_state: run.dispatch_state,
+          cancel_state: run.cancel_state,
+          attempt_count: run.attempt_count,
+          active_attempt_id: run.active_attempt_id,
+        };
+        if (changed) onChange();
+      }
       // A server without Prefer support must not cause a busy request loop.
       await pause(Math.max(0, 1000 - (Date.now() - startedAt)), signal);
     } catch (error) {
@@ -32,6 +48,10 @@ export async function watchRunStatus({
       }
     }
   }
+}
+
+function normalizeLiveValue(value) {
+  return value === undefined || value === null || value === "" ? null : value;
 }
 
 function abortablePause(ms, signal) {

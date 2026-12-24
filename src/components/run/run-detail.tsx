@@ -2,16 +2,22 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { RunEventStream } from "@/components/run/run-event-stream";
+import { RunWaitingNotice } from "@/components/run/run-waiting-notice";
 import { BrowserHumanControl } from "@/components/run/browser-human-control";
 import { ConversationBrowserObservation } from "@/components/run/conversation-browser-observation";
 import { TaskCallbackSection } from "@/components/run/task-callback-section";
 import { AgentMarkdown } from "@/components/ui/agent-markdown";
 import { Icon } from "@/components/ui/icon";
 import { useApi } from "@/hooks/use-api";
+import {
+  runWaitNotice,
+  type RunEventWaitPhase,
+  type RunWaitNoticeKind,
+} from "@/lib/agent-presence.mjs";
 import { watchRunStatus } from "@/lib/watch-run-status.mjs";
 import { localizedErrorMessage } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -40,6 +46,7 @@ export type RunDetailData = {
   agent_connection_mode?: string;
   status: string;
   dispatch_state?: string;
+  waiting_reason?: string;
   attempt_count?: number;
   max_attempts?: number;
   next_attempt_at?: string | null;
@@ -150,6 +157,7 @@ type ViewRun = {
   agentConnectionMode?: string;
   status: string;
   dispatchState?: string;
+  waitingReason?: string;
   attemptCount: number;
   maxAttempts: number;
   nextAttemptAt?: string;
@@ -194,6 +202,7 @@ function normalizeRun(run: RunDetailData, locale: Locale): ViewRun {
     agentConnectionMode: run.agent_connection_mode,
     status: run.status,
     dispatchState: run.dispatch_state,
+    waitingReason: run.waiting_reason,
     attemptCount: Math.max(0, run.attempt_count ?? 0),
     maxAttempts: Math.max(1, run.max_attempts ?? 1),
     nextAttemptAt: run.next_attempt_at ?? undefined,
@@ -255,14 +264,28 @@ export function RunDetail({
   run,
   artifacts = [],
   messages = [],
+  presenceEnabled = false,
 }: {
   locale: Locale;
   run: RunDetailData | null;
   artifacts?: RunArtifactData[];
   messages?: RunMessageData[];
+  presenceEnabled?: boolean;
 }) {
   const copy = runDetailMessages[locale];
   const [copied, setCopied] = useState(false);
+  const [eventWaitPhase, setEventWaitPhase] = useState<RunEventWaitPhase>("queued");
+  const liveState = useMemo(
+    () => run && (run.dispatch_state === "executing" || presenceEnabled || eventWaitPhase === "host_lock")
+      ? {
+          dispatch_state: run.dispatch_state,
+          cancel_state: run.cancel_state ?? undefined,
+          attempt_count: run.attempt_count ?? undefined,
+          active_attempt_id: run.active_attempt_id ?? undefined,
+        }
+      : undefined,
+    [eventWaitPhase, presenceEnabled, run],
+  );
   if (!run) {
     return (
       <div className="ol-panel ol-panel-pad text-[13px] font-semibold text-[color:var(--ol-muted)]">
@@ -278,6 +301,15 @@ export function RunDetail({
   const delegated = view.billingMode === "free_delegation";
   const hasBrowserWorkspace = Boolean(view.browserInteractionPolicy);
   const chip = statusChip(view.status, locale);
+  const waitNotice = runWaitNotice({
+    enabled: presenceEnabled,
+    waitingReason: view.waitingReason,
+    dispatchState: view.dispatchState,
+    status: view.status,
+    cancelState: view.cancelState,
+    eventPhase: eventWaitPhase,
+    attemptCount: view.attemptCount,
+  });
   // Delivery targets belong to the caller account, not to the Agent creator.
   const deliverySettingsHref = `/connect?tab=delivery&run_id=${encodeURIComponent(view.id)}`;
   const externalDeliveryStatus = delegated
@@ -300,7 +332,11 @@ export function RunDetail({
   return (
     <div className="space-y-5">
       {view.status === "running" ? (
-        <RunDetailLiveUpdates runId={view.id} status={view.status} />
+        <RunDetailLiveUpdates
+          runId={view.id}
+          status={view.status}
+          liveState={liveState}
+        />
       ) : null}
       <section className="ol-panel overflow-hidden">
         <div className="grid items-center gap-4 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_auto]">
@@ -370,13 +406,13 @@ export function RunDetail({
             locale={locale}
           />
           <aside className="grid gap-4 xl:sticky xl:top-4">
-            <RuntimeProgressPanel locale={locale} run={view} compact />
+            <RuntimeProgressPanel locale={locale} run={view} waitNotice={waitNotice} compact />
             {view.evidenceSummary ? <EvidenceSummaryPanel locale={locale} evidence={view.evidenceSummary} compact /> : null}
           </aside>
         </section>
       ) : (
         <>
-          <RuntimeProgressPanel locale={locale} run={view} />
+          <RuntimeProgressPanel locale={locale} run={view} waitNotice={waitNotice} />
           {view.evidenceSummary ? <EvidenceSummaryPanel locale={locale} evidence={view.evidenceSummary} /> : null}
         </>
       )}
@@ -389,7 +425,13 @@ export function RunDetail({
             enabled={run !== null && view.status === "running"}
           />
 
-          <RunEventStream locale={locale} runId={view.id} enabled={run !== null} fallbackStatus={view.status} />
+          <RunEventStream
+            locale={locale}
+            runId={view.id}
+            enabled={run !== null}
+            fallbackStatus={view.status}
+            onWaitPhaseChange={setEventWaitPhase}
+          />
 
           <RunMessagesPanel locale={locale} run={displayView} messages={displayMessages} />
 
@@ -600,10 +642,12 @@ function EvidenceSummaryPanel({
 function RuntimeProgressPanel({
   locale,
   run,
+  waitNotice,
   compact = false,
 }: {
   locale: Locale;
   run: ViewRun;
+  waitNotice: RunWaitNoticeKind | null;
   compact?: boolean;
 }) {
   const copy = runDetailMessages[locale];
@@ -668,6 +712,7 @@ function RuntimeProgressPanel({
           <p className="text-[13.5px] font-semibold leading-relaxed text-[color:var(--ol-ink)]">
             {description}
           </p>
+          <RunWaitingNotice kind={waitNotice} locale={locale} className="mt-4" />
           {state === "dead_letter" ? (
             <div className="mt-4 rounded-[14px] border border-amber-200 bg-amber-50 p-4">
               <strong className="text-[13px] font-black text-amber-950">{copy.deadLetterTitle}</strong>
@@ -1352,7 +1397,20 @@ function NextActionPanel({ locale, action }: { locale: Locale; action?: RunNextA
   );
 }
 
-function RunDetailLiveUpdates({ runId, status }: { runId: string; status: string }) {
+function RunDetailLiveUpdates({
+  runId,
+  status,
+  liveState,
+}: {
+  runId: string;
+  status: string;
+  liveState?: {
+    dispatch_state?: string;
+    cancel_state?: string;
+    attempt_count?: number;
+    active_attempt_id?: string;
+  };
+}) {
   const router = useRouter();
   const { fetch: apiFetch, isAuthenticated } = useApi();
   useEffect(() => {
@@ -1361,11 +1419,12 @@ function RunDetailLiveUpdates({ runId, status }: { runId: string; status: string
     void watchRunStatus({
       runId,
       status,
+      liveState,
       signal: controller.signal,
-      fetchRun: (path, options) => apiFetch<{ status: string }>(path, options),
+      fetchRun: (path, options) => apiFetch(path, options),
       onChange: () => router.refresh(),
     });
     return () => controller.abort();
-  }, [apiFetch, isAuthenticated, router, runId, status]);
+  }, [apiFetch, isAuthenticated, liveState, router, runId, status]);
   return null;
 }

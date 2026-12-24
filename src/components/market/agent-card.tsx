@@ -12,6 +12,7 @@
  */
 import Link from "next/link";
 
+import { AgentConnectionBadge } from "@/components/agent/agent-connection-badge";
 import type { Locale } from "@/lib/i18n";
 import {
   availabilityStatusHint,
@@ -47,9 +48,11 @@ interface AgentCardProps {
       verified?: boolean;
       certified?: boolean;
     };
+    connection_state?: string;
   };
   active?: boolean;
   locale?: Locale;
+  presenceEnabled?: boolean;
 }
 
 /** 把 cents 转成参考价格；0 表示未设置。 */
@@ -78,7 +81,12 @@ function tagColor(tag: string, idx: number): string {
   return palette[idx % palette.length];
 }
 
-export function AgentCard({ agent, active = false, locale = "zh" }: AgentCardProps) {
+export function AgentCard({
+  agent,
+  active = false,
+  locale = "zh",
+  presenceEnabled = false,
+}: AgentCardProps) {
   const avatar = avatarFromSlug(agent.slug);
   const referencePrice = formatReferencePrice(agent.price_per_call_cents, locale);
   const availabilityStatus = agent.availability?.status ?? "unknown";
@@ -172,6 +180,7 @@ export function AgentCard({ agent, active = false, locale = "zh" }: AgentCardPro
         >
           {availabilityLabel}
         </span>
+        <AgentConnectionBadge enabled={presenceEnabled} state={agent.connection_state} locale={locale} />
         <div className="ol-meta-actions">
           <Link href={`/agents/${agent.slug}`} className="ol-mini-btn">
             {copy.detail}

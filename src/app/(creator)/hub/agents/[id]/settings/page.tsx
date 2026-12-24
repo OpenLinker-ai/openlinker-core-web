@@ -2,11 +2,13 @@ import { McpMetadataEditor } from "@/components/resources/mcp-metadata-editor";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AgentOfflineWaitSetting } from "@/components/creator/agent-offline-wait-setting";
 import {
   AgentSettingsPanel,
   type EditableAgent,
 } from "@/components/creator/agent-settings-panel";
 import { Topbar } from "@/components/layout/topbar";
+import { fetchAgentOfflineWaitSeconds } from "@/lib/agent-owner-settings";
 import { auth } from "@/lib/auth";
 import { fetchCreatorAgentByParam } from "@/lib/creator-agent";
 import {
@@ -14,6 +16,7 @@ import {
   rethrowCreatorAgentPageError,
 } from "@/lib/creator-agent-page";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
 
 function normalizeAgent(agent: EditableAgent): EditableAgent {
   return {
@@ -55,6 +58,7 @@ export default async function AgentSettingsPage({
         };
 
   let found: EditableAgent | null;
+  const featuresPromise = getPlatformFeatures();
   try {
     found = await fetchCreatorAgentByParam<EditableAgent>(slugParam);
   } catch (error) {
@@ -65,6 +69,9 @@ export default async function AgentSettingsPage({
   if (!agent) {
     notFound();
   }
+  const offlineWaitSeconds = agent.connection_mode === "runtime"
+    ? await fetchAgentOfflineWaitSeconds(await featuresPromise, agent)
+    : null;
 
   return (
     <>
@@ -95,6 +102,14 @@ export default async function AgentSettingsPage({
         </div>
 
         <AgentSettingsPanel agent={agent} locale={locale} />
+        {offlineWaitSeconds !== null ? (
+          <AgentOfflineWaitSetting
+            key={agent.id}
+            agentId={agent.id}
+            initialSeconds={offlineWaitSeconds}
+            locale={locale}
+          />
+        ) : null}
         {agent.connection_mode === "mcp_server" && (
           <McpMetadataEditor
             key={agent.id}

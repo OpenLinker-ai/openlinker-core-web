@@ -12,6 +12,7 @@ import { apiFetchAuthed, apiFetchAuthedWithFallback } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import type { Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
 
 interface CreatorDashboard {
   creator?: {
@@ -115,13 +116,14 @@ export default async function CreatorHubAgentsPage({
 
   const controls = parseControls(await searchParams);
   const locale = await getLocale();
-  const [agentPage, dashboard] = await Promise.all([
+  const [agentPage, dashboard, features] = await Promise.all([
     apiFetchAuthed<AgentsPayload>(agentListPath(controls))
       .then((payload) => normalizeAgentPage(payload, controls))
       .catch(() => normalizeAgentPage({ items: [], total: 0, limit: controls.pageSize, offset: 0, counts: DEFAULT_COUNTS }, controls)),
     apiFetchAuthedWithFallback<CreatorDashboard | null>("/api/v1/dashboard", null, {
       timeoutMs: 2500,
     }),
+    getPlatformFeatures(),
   ]);
 
   const creatorSummary = dashboard?.creator;
@@ -144,7 +146,13 @@ export default async function CreatorHubAgentsPage({
   return (
     <CreatorHubFrame active="agents" locale={locale} coreCopy>
       <CoreHubOverview locale={locale} overview={overview} />
-      <AgentsList key={listKey} locale={locale} agentPage={agentPage} controls={controls} />
+      <AgentsList
+        key={listKey}
+        locale={locale}
+        agentPage={agentPage}
+        controls={controls}
+        presenceEnabled={features.agentPresence}
+      />
     </CreatorHubFrame>
   );
 }

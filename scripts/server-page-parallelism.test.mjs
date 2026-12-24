@@ -47,7 +47,7 @@ function requestCallName(node) {
     : ts.isPropertyAccessExpression(expression)
       ? expression.name.text
       : "";
-  return /^(?:apiFetch|fetch[A-Z])/.test(name) ? name : "";
+  return /^(?:apiFetch.*|fetch[A-Z].*|getPlatformFeatures)$/.test(name) ? name : "";
 }
 
 function requestWaves(node, sourceFile) {
@@ -59,7 +59,7 @@ function requestWaves(node, sourceFile) {
     const requestName = requestCallName(current);
     if (requestName) {
       const location = sourceFile.getLineAndCharacterOfPosition(current.getStart());
-      events.push({ type: "request", position: current.getStart(), requestName, line: location.line + 1 });
+      events.push({ type: "request", position: current.getEnd(), requestName, line: location.line + 1 });
     }
     if (ts.isAwaitExpression(current)) {
       events.push({ type: "barrier", position: current.getEnd() });
@@ -134,6 +134,39 @@ test("request-wave analysis catches a post-batch serial read without depending o
 
   assert.equal(parallel.waves, 1);
   assert.equal(regressed.waves, 2);
+});
+
+test("request-wave analysis counts the discovery read as a request of its own", () => {
+  const sequential = analyzeFixture(`async function Page() {
+    const features = await getPlatformFeatures();
+    return features.agentPresence ? await apiFetchAuthed("/notifications") : null;
+  }`);
+  const alongside = analyzeFixture(`async function Page() {
+    const featuresPromise = getPlatformFeatures();
+    const agent = await fetchCreatorAgentByParam("slug");
+    return fetchAgentOfflineWaitSeconds(featuresPromise, agent);
+  }`);
+  const serial = analyzeFixture(`async function Page() {
+    const agent = await fetchCreatorAgentByParam("slug");
+    const features = await getPlatformFeatures();
+    return fetchAgentOfflineWaitSeconds(features, agent);
+  }`);
+
+  assert.equal(sequential.waves, 2);
+  assert.equal(alongside.waves, 2);
+  assert.equal(serial.waves, 3);
+  assert.deepEqual(
+    serial.requests.map((request) => `${request.name}:${request.wave}`),
+    ["fetchCreatorAgentByParam:1", "getPlatformFeatures:2", "fetchAgentOfflineWaitSeconds:3"],
+  );
+  const nested = analyzeFixture(`async function Page() {
+    return await fetchAgentOfflineWaitSeconds(await getPlatformFeatures(), agent);
+  }`);
+  assert.equal(nested.waves, 2);
+  assert.deepEqual(
+    nested.requests.map((request) => `${request.name}:${request.wave}`),
+    ["getPlatformFeatures:1", "fetchAgentOfflineWaitSeconds:2"],
+  );
 });
 
 test("a product-only dependency allowance never relaxes the other product", () => {

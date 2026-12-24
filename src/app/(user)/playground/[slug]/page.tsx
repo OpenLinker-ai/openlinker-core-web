@@ -30,6 +30,7 @@ import {
   availabilityStatusLabel,
 } from "@/lib/i18n-labels";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
 
 interface AgentDetail {
   id: string;
@@ -40,6 +41,7 @@ interface AgentDetail {
   tags: string[];
   visibility?: string;
   connection_mode?: string;
+  connection_state?: string;
   availability?: {
     status?: "unknown" | "healthy" | "degraded" | "unreachable" | string;
     label?: string;
@@ -115,7 +117,10 @@ export default async function PlaygroundPage({
           back: "Back",
         };
 
-  const agent = await fetchPlaygroundAgent(slug, session.jwt);
+  const [agent, features] = await Promise.all([
+    fetchPlaygroundAgent(slug, session.jwt),
+    getPlatformFeatures(),
+  ]);
   const isPrivateOwnerAgent = agent.visibility === "private";
   const collectionHref = skillTrial ? `/hub/skills/${encodeURIComponent(skillTrial.package_id)}/associate?${new URLSearchParams({ version: skillTrial.version_id })}` : isPrivateOwnerAgent ? "/hub/agents" : "/registry";
   const collectionLabel = skillTrial ? resourceJourneyMessages[locale].associate : isPrivateOwnerAgent ? copy.myAgent : copy.market;
@@ -212,6 +217,7 @@ export default async function PlaygroundPage({
             inputSchema={agent.capability?.input_schema}
             autorun={autorun === "1" && !hasSkillContext && !invalidAutorunPrefill}
             skillTrial={skillTrial}
+            presenceEnabled={features.agentPresence}
             locale={locale}
           />
         </div>

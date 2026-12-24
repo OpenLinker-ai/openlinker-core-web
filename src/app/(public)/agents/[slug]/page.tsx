@@ -28,6 +28,7 @@ import {
   availabilityStatusSummary,
 } from "@/lib/i18n-labels";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
 import {
   fetchSkills,
   indexSkillTranslations,
@@ -63,6 +64,7 @@ interface AgentDetail {
     paid_enabled: boolean;
   };
   creator: { display_name: string; creator_verified?: boolean };
+  connection_state?: string;
   created_at: string;
   approved_at?: string;
   /** 公开详情可能携带 Skill 列表。 */
@@ -190,6 +192,7 @@ export default async function AgentDetailPage({
   const agentPromise = fetchAgent(slug);
   const scoresPromise = fetchSkillScores(slug);
   const skillCatalogPromise = fetchSkills().catch(() => []);
+  const featuresPromise = getPlatformFeatures();
   let agent: AgentDetail;
   try {
     agent = await agentPromise;
@@ -233,7 +236,11 @@ export default async function AgentDetailPage({
     );
   }
 
-  const [scores, skillCatalog] = await Promise.all([scoresPromise, skillCatalogPromise]);
+  const [scores, skillCatalog, features] = await Promise.all([
+    scoresPromise,
+    skillCatalogPromise,
+    featuresPromise,
+  ]);
   const scoreBySkill = new Map(scores.map((s) => [s.skill_id, s]));
   const skillTranslations = indexSkillTranslations(skillCatalog);
   const skillsWithStatus = (agent.skills ?? []).map((skill) => {
@@ -291,6 +298,8 @@ export default async function AgentDetailPage({
             tags={agent.tags}
             createdAt={agent.created_at}
             availabilityLabel={availabilityLabel}
+            presenceEnabled={features.agentPresence}
+            connectionState={agent.connection_state}
             locale={locale}
             readiness={agent.readiness}
             skills={skillsWithStatus}

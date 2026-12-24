@@ -57,6 +57,7 @@ export interface AgentResponse {
     callable: boolean;
     availability_status?: string;
   };
+  connection_state?: string;
   created_at: string;
   approved_at?: string | null;
 }

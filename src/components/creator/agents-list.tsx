@@ -38,6 +38,7 @@ import {
   availabilityStatusLabel,
 } from "@/lib/i18n-labels";
 
+import { AgentConnectionBadge } from "@/components/agent/agent-connection-badge";
 import type { AgentResponse } from "@/components/agent/my-agents-card";
 
 type StatusFilter = "all" | "online" | "offline" | "degraded" | "disabled" | "review";
@@ -76,6 +77,7 @@ interface Props {
   locale: Locale;
   agentPage: AgentListPage;
   controls: AgentListControls;
+  presenceEnabled?: boolean;
 }
 
 /** 把 lifetime calls 缩写成 31k / 1.2M */
@@ -131,6 +133,7 @@ type AgentListRow = {
   createdAt: string;
   availability?: AgentResponse["availability"];
   readiness?: AgentResponse["readiness"];
+  connectionState?: string;
 };
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
@@ -138,7 +141,7 @@ const PAGE_SIZE_LABELS = Object.fromEntries(
   PAGE_SIZE_OPTIONS.map((size) => [String(size), String(size)]),
 ) as Record<string, string>;
 
-export function AgentsList({ locale, agentPage, controls }: Props) {
+export function AgentsList({ locale, agentPage, controls, presenceEnabled = false }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -304,6 +307,7 @@ export function AgentsList({ locale, agentPage, controls }: Props) {
         createdAt: a.created_at ?? a.approved_at ?? "",
         availability: a.availability,
         readiness: a.readiness,
+        connectionState: a.connection_state,
       })),
     [agentPage.items],
   );
@@ -455,7 +459,7 @@ export function AgentsList({ locale, agentPage, controls }: Props) {
         ) : null}
         {pageRows.length > 0 ? (
           pageRows.map((row) => (
-            <AgentItemRow key={row.id} locale={locale} row={row} />
+            <AgentItemRow key={row.id} locale={locale} row={row} presenceEnabled={presenceEnabled} />
           ))
         ) : (
           <div className="rounded-[14px] border border-dashed border-[color:var(--ol-line)] bg-[color:var(--ol-soft)] px-4 py-8 text-center">
@@ -545,9 +549,11 @@ function FilterSelect({
 function AgentItemRow({
   locale,
   row,
+  presenceEnabled,
 }: {
   locale: Locale;
   row: AgentListRow;
+  presenceEnabled: boolean;
 }) {
   const copy =
     locale === "zh"
@@ -638,6 +644,12 @@ function AgentItemRow({
       {isActive ? (
           <div className="ol-ir-side flex min-w-0 flex-col items-end gap-2">
             <div>
+              <AgentConnectionBadge
+                enabled={presenceEnabled}
+                state={row.connectionState}
+                locale={locale}
+                className="mr-2 align-middle"
+              />
               <b>{formatCalls(row.callsThisMonth)} {copy.calls}</b>
               <span className="ml-1 text-[12px] font-bold text-[color:var(--ol-muted)]">
                 {isListed ? copy.month : copy.records}
