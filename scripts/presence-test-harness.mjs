@@ -131,7 +131,7 @@ export async function installHarness({ mocks = {}, url = "https://web.example.te
   const { createRoot } = await import("react-dom/client");
   const { SessionContext } = await import("next-auth/react");
 
-  async function render(t, element) {
+  async function mount(t, element) {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -140,12 +140,20 @@ export async function installHarness({ mocks = {}, url = "https://web.example.te
       status: globalThis.presenceTest.session ? "authenticated" : "unauthenticated",
       update: async () => null,
     };
-    await act(async () => root.render(createElement(SessionContext.Provider, { value: session }, element)));
+    const wrap = (child) => createElement(SessionContext.Provider, { value: session }, child);
+    await act(async () => root.render(wrap(element)));
     t.after(async () => {
       await act(async () => root.unmount());
       container.remove();
     });
-    return container;
+    return {
+      container,
+      rerender: (next) => act(async () => root.render(wrap(next))),
+    };
+  }
+
+  async function render(t, element) {
+    return (await mount(t, element)).container;
   }
 
   async function settle() {
@@ -171,7 +179,7 @@ export async function installHarness({ mocks = {}, url = "https://web.example.te
     });
   }
 
-  return { act, createElement, render, settle, click, choose };
+  return { act, createElement, mount, render, settle, click, choose };
 }
 
 export function json(body, status = 200) {
@@ -191,6 +199,11 @@ export function recordFetch(handler) {
       search: target.search,
       body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
     };
+    Object.defineProperty(call, "init", { value: init, enumerable: false });
+    Object.defineProperty(call, "relative", {
+      value: typeof input === "string" && input.startsWith("/"),
+      enumerable: false,
+    });
     calls.push(call);
     const response = await handler(call);
     if (response === undefined) return json({ error: { code: "NOT_FOUND", message: "not registered" } }, 404);
@@ -208,4 +221,26 @@ export function discoveryDocument(agentPresence) {
 
 export function requestedPaths(calls) {
   return calls.filter((call) => call.path !== DISCOVERY_PATH).map((call) => `${call.method} ${call.path}`);
+}
+
+export function discoveryReads(calls) {
+  return calls.filter((call) => call.path === DISCOVERY_PATH).length;
+}
+
+export function gatedRequests(calls) {
+  return requestedPaths(calls).filter((entry) => /\/api\/v1\/notifications|\/owner-settings/.test(entry));
+}
+
+export function deferred() {
+  let resolve;
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+export async function nextTurns(count = 5) {
+  for (let turn = 0; turn < count; turn += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }

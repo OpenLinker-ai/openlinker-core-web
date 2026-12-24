@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useApi } from "@/hooks/use-api";
@@ -13,6 +14,7 @@ import {
   localizedBackendTextList,
 } from "@/lib/i18n-labels";
 import { cn } from "@/lib/utils";
+import { readPlatformFeaturesInBrowser } from "@/lib/platform-features-client";
 import { agentPresenceMessages } from "@/messages/agent-presence";
 
 type NotificationTone = "issue" | "recovered" | "waiting" | "notice";
@@ -90,6 +92,7 @@ export function InboxCenter({
   locale?: Locale;
 }) {
   const { fetch: apiFetch } = useApi();
+  const router = useRouter();
   const hydrated = useHydrated();
   const records = notifications ?? null;
   const [items, setItems] = useState<NotificationItem[]>(() =>
@@ -101,6 +104,13 @@ export function InboxCenter({
   const [nextCursor, setNextCursor] = useState(records?.next_cursor ?? "");
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
+  const [pendingReadIDs, setPendingReadIDs] = useState<Set<string>>(() => new Set());
+  const syncGenerationRef = useRef(0);
+  const inFlightReadIDsRef = useRef(new Set<string>());
+  const markAllInFlightRef = useRef(false);
+  const loadMoreInFlightRef = useRef(false);
   const recordCopy = agentPresenceMessages[locale].inbox;
   const alertCopy =
     locale === "zh"
@@ -152,8 +162,35 @@ export function InboxCenter({
         stream: recordCopy.stream,
         empty: recordCopy.empty,
         overview: recordCopy.overview,
+        markAll: recordCopy.markShown,
       }
     : alertCopy;
+
+  useEffect(() => {
+    const generation = ++syncGenerationRef.current;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active || generation !== syncGenerationRef.current) return;
+      setItems(
+        records
+          ? uniqueItems(records.items.map((record) => recordToNotification(record, availabilityAlerts, locale)))
+          : availabilityAlerts.map((alert) => alertToNotification(alert, locale)),
+      );
+      setServerUnread(records?.unread ?? 0);
+      setNextCursor(records?.next_cursor ?? "");
+      setLoadError(false);
+      setActionError(false);
+      setMarkingAll(false);
+      setPendingReadIDs(new Set());
+      setLoadingMore(false);
+      inFlightReadIDsRef.current.clear();
+      markAllInFlightRef.current = false;
+      loadMoreInFlightRef.current = false;
+    });
+    return () => {
+      active = false;
+    };
+  }, [availabilityAlerts, locale, records]);
 
   const loadedUnread = items.filter((item) => item.unread).length;
   const unreadCount = records ? Math.max(serverUnread, loadedUnread) : loadedUnread;
@@ -165,43 +202,125 @@ export function InboxCenter({
     ? { label: recordCopy.unreadMetric, value: unreadCount }
     : { label: copy.read, value: items.length - unreadCount };
 
+  const checkNotificationsEnabled = async () => {
+    if (!records) return true;
+    const features = await readPlatformFeaturesInBrowser();
+    if (features.agentPresence) return true;
+    router.refresh();
+    return false;
+  };
+
   const markRead = async (id: string) => {
     const item = items.find((candidate) => candidate.id === id);
-    if (!item || (records && !item.unread)) return;
-    setItems((current) =>
-      current.map((candidate) => (candidate.id === id ? { ...candidate, unread: false } : candidate)),
-    );
-    if (item.unread) setServerUnread((current) => Math.max(0, current - 1));
-    await apiFetch(readPath(item), { method: "POST" }).catch(() => null);
+    if (!item || (records && !item.unread) || markAllInFlightRef.current || inFlightReadIDsRef.current.has(id)) return;
+    const generation = syncGenerationRef.current;
+    const appliedDelta = item.unread ? 1 : 0;
+    inFlightReadIDsRef.current.add(id);
+    setPendingReadIDs((current) => new Set(current).add(id));
+    try {
+      if (!(await checkNotificationsEnabled()) || generation !== syncGenerationRef.current) return;
+      setActionError(false);
+      setItems((current) =>
+        current.map((candidate) => (candidate.id === id ? { ...candidate, unread: false } : candidate)),
+      );
+      if (appliedDelta) setServerUnread((current) => Math.max(0, current - appliedDelta));
+      await apiFetch(readPath(item), { method: "POST" });
+    } catch (error) {
+      if (generation === syncGenerationRef.current && item.source === "notification") {
+        setItems((current) =>
+          current.map((candidate) => (candidate.id === id ? { ...candidate, unread: true } : candidate)),
+        );
+        if (appliedDelta) setServerUnread((current) => current + appliedDelta);
+        setActionError(true);
+        if (typeof error === "object" && error !== null && "status" in error && [403, 404].includes(Number(error.status))) {
+          router.refresh();
+        }
+      }
+    } finally {
+      if (generation === syncGenerationRef.current) {
+        inFlightReadIDsRef.current.delete(id);
+        setPendingReadIDs((current) => {
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
+      }
+    }
   };
 
   const markAllRead = async () => {
-    const unread = items.filter((item) => item.unread);
-    setItems((current) => current.map((item) => ({ ...item, unread: false })));
-    setServerUnread((current) => Math.max(0, current - unread.length));
-    await Promise.all(
-      unread.map((item) => apiFetch(readPath(item), { method: "POST" }).catch(() => null)),
-    );
+    if (markAllInFlightRef.current || inFlightReadIDsRef.current.size > 0) return;
+    markAllInFlightRef.current = true;
+    setMarkingAll(true);
+    const generation = syncGenerationRef.current;
+    try {
+      if (records && !(await checkNotificationsEnabled())) return;
+      if (generation !== syncGenerationRef.current) return;
+      const unread = items.filter((item) => item.unread);
+      const initialServerUnread = serverUnread;
+      setActionError(false);
+      setItems((current) => current.map((item) => ({ ...item, unread: false })));
+      setServerUnread(Math.max(0, initialServerUnread - unread.length));
+      const outcomes = await Promise.all(
+        unread.map(async (item) => {
+          try {
+            await apiFetch(readPath(item), { method: "POST" });
+            return { item, error: null };
+          } catch (error) {
+            return { item, error };
+          }
+        }),
+      );
+      if (generation !== syncGenerationRef.current) return;
+      const failed = outcomes.filter(({ item, error }) => item.source === "notification" && error);
+      if (failed.length > 0) {
+        const failedIDs = new Set(failed.map(({ item }) => item.id));
+        setItems((current) =>
+          current.map((item) => (failedIDs.has(item.id) ? { ...item, unread: true } : item)),
+        );
+        setServerUnread(Math.max(0, initialServerUnread - unread.length + failed.length));
+        setActionError(true);
+        if (failed.some(({ error }) => typeof error === "object" && error !== null && "status" in error && [403, 404].includes(Number(error.status)))) {
+          router.refresh();
+        }
+      }
+    } finally {
+      if (generation === syncGenerationRef.current) {
+        markAllInFlightRef.current = false;
+        setMarkingAll(false);
+      }
+    }
   };
 
   const loadMore = async () => {
-    if (!nextCursor || loadingMore) return;
+    if (!nextCursor || loadingMore || loadMoreInFlightRef.current) return;
+    loadMoreInFlightRef.current = true;
     setLoadingMore(true);
     setLoadError(false);
+    const generation = syncGenerationRef.current;
     try {
+      if (!(await checkNotificationsEnabled()) || generation !== syncGenerationRef.current) return;
       const page = await apiFetch<NotificationPage>(
         `/api/v1/notifications?${new URLSearchParams({ cursor: nextCursor })}`,
       );
       const incoming = (page.items ?? []).map((record) =>
         recordToNotification(record, availabilityAlerts, locale),
       );
+      if (generation !== syncGenerationRef.current) return;
       setItems((current) => uniqueItems([...current, ...incoming]));
       setServerUnread(page.unread ?? 0);
       setNextCursor(page.next_cursor ?? "");
-    } catch {
+    } catch (error) {
+      if (generation !== syncGenerationRef.current) return;
       setLoadError(true);
+      if (typeof error === "object" && error !== null && "status" in error && [403, 404].includes(Number(error.status))) {
+        router.refresh();
+      }
     } finally {
-      setLoadingMore(false);
+      if (generation === syncGenerationRef.current) {
+        loadMoreInFlightRef.current = false;
+        setLoadingMore(false);
+      }
     }
   };
 
@@ -224,7 +343,7 @@ export function InboxCenter({
         <button
           type="button"
           onClick={markAllRead}
-          disabled={loadedUnread === 0}
+          disabled={loadedUnread === 0 || markingAll || pendingReadIDs.size > 0}
           className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[13px] border border-[color:var(--ol-line)] bg-white text-[13px] font-black text-[color:var(--ol-ink)] hover:border-[color:var(--ol-primary)]/40"
         >
           <Icon name="check" size="sm" />
@@ -237,6 +356,11 @@ export function InboxCenter({
           <strong>{copy.stream}</strong>
           <span className="ol-chip ol-chip-mint">{copy.unread(unreadCount)}</span>
         </div>
+        {actionError ? (
+          <p role="alert" className="border-b border-[color:var(--ol-line)] px-4 py-3 text-[12.5px] font-bold text-[color:var(--ol-amber)]">
+            {recordCopy.markFailed}
+          </p>
+        ) : null}
         <div className="grid gap-0">
           {items.length === 0 ? (
             <div className="p-10 text-center text-[13px] font-semibold text-[color:var(--ol-muted)]">
@@ -284,7 +408,7 @@ export function InboxCenter({
                 <button
                   type="button"
                   onClick={() => markRead(item.id)}
-                  disabled={!item.unread}
+                  disabled={!item.unread || pendingReadIDs.has(item.id)}
                   className="inline-flex h-8 items-center rounded-[11px] border border-[color:var(--ol-line)] bg-white px-2.5 text-[12px] font-black text-[color:var(--ol-muted)] disabled:cursor-default disabled:opacity-50"
                 >
                   {copy.read}
@@ -439,11 +563,11 @@ function recordToNotification(
     const count = Math.max(1, record.occurrence_count ?? 1);
     return {
       ...shared,
-      title: copy.waitingTitle(name),
+      title: payload.waiting_reason === "offline" ? copy.waitingOfflineTitle(name) : copy.waitingTitle(name),
       body: payload.waiting_reason === "offline" ? copy.waitingOffline(count) : copy.waitingOther(count),
       href,
       icon: "bell",
-      tone: "waiting",
+      tone: payload.waiting_reason === "offline" ? "notice" : "waiting",
     };
   }
   return {

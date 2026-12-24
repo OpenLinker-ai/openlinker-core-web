@@ -1,6 +1,6 @@
 export type AgentConnectionState = "available" | "full" | "draining" | "offline";
 export type RunWaitingReason = "offline" | "full" | "draining";
-export type RunEventWaitPhase = "queued" | "host_lock" | "dispatched";
+export type RunEventWaitPhase = "queued" | "host_lock" | "dispatched" | "finished";
 export type RunWaitNoticeKind = "host_lock" | RunWaitingReason;
 
 export const AGENT_CONNECTION_STATES: readonly AgentConnectionState[];
@@ -20,4 +20,5 @@ export function runWaitNotice(input: {
   status: unknown;
   cancelState: unknown;
   eventPhase: RunEventWaitPhase;
+  attemptCount?: unknown;
 }): RunWaitNoticeKind | null;

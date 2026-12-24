@@ -39,23 +39,23 @@ export default async function InboxPage() {
           heading: "Agent availability alerts",
           lead: "This inbox only shows availability alerts for Agents you manage. Probe failures and recoveries can be marked as read and opened in the related Agent setup.",
         };
-  const features = await getPlatformFeatures();
-  const [availabilityAlerts, notifications] = await Promise.all([
-    apiFetchAuthed<{
-      items: AvailabilityAlert[];
-      total: number;
-      unread: number;
-    }>("/api/v1/creator/availability-alerts").catch(() => ({
-      items: [] as AvailabilityAlert[],
-      total: 0,
-      unread: 0,
-    })),
-    features.agentPresence
-      ? apiFetchAuthed<NotificationPage>("/api/v1/notifications")
-          .then((page) => (Array.isArray(page?.items) ? page : null))
-          .catch(() => null)
-      : null,
-  ]);
+  const featuresPromise = getPlatformFeatures();
+  const availabilityAlertsPromise = apiFetchAuthed<{
+    items: AvailabilityAlert[];
+    total: number;
+    unread: number;
+  }>("/api/v1/creator/availability-alerts").catch(() => ({
+    items: [] as AvailabilityAlert[],
+    total: 0,
+    unread: 0,
+  }));
+  const availabilityAlerts = await availabilityAlertsPromise;
+  const features = await featuresPromise;
+  const notifications = features.agentPresence
+    ? await apiFetchAuthed<NotificationPage>("/api/v1/notifications")
+        .then((page) => (Array.isArray(page?.items) ? page : null))
+        .catch(() => null)
+    : null;
   const recordCopy = agentPresenceMessages[locale].inbox;
   const copy = notifications
     ? { ...alertCopy, heading: recordCopy.heading, lead: recordCopy.lead }

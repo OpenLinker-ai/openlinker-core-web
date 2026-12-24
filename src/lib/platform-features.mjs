@@ -1,5 +1,5 @@
 export const PLATFORM_DISCOVERY_PATH = "/.well-known/openlinker.json";
-export const PLATFORM_FEATURES_TTL_MS = 15_000;
+export const PLATFORM_FEATURES_NEGATIVE_TTL_MS = 15_000;
 export const PLATFORM_FEATURES_OFF = Object.freeze({ agentPresence: false });
 
 function isRecord(value) {
@@ -14,22 +14,30 @@ export function platformFeaturesFromDiscovery(document) {
 export function createPlatformFeaturesReader({
   load,
   now = () => Date.now(),
-  ttlMs = PLATFORM_FEATURES_TTL_MS,
+  negativeTtlMs = PLATFORM_FEATURES_NEGATIVE_TTL_MS,
 }) {
-  let cached = null;
+  let negativeCacheExpiresAt = 0;
   let inFlight = null;
   return async function readPlatformFeatures() {
-    if (cached && cached.expiresAt > now()) return cached.features;
+    if (negativeCacheExpiresAt > now()) return PLATFORM_FEATURES_OFF;
     if (!inFlight) {
       inFlight = Promise.resolve()
         .then(load)
-        .then(platformFeaturesFromDiscovery, () => PLATFORM_FEATURES_OFF)
+        .then(
+          (document) => {
+            const features = platformFeaturesFromDiscovery(document);
+            negativeCacheExpiresAt = features.agentPresence ? 0 : now() + negativeTtlMs;
+            return features;
+          },
+          () => {
+            negativeCacheExpiresAt = now() + negativeTtlMs;
+            return PLATFORM_FEATURES_OFF;
+          },
+        )
         .finally(() => {
           inFlight = null;
         });
     }
-    const features = await inFlight;
-    cached = { expiresAt: now() + ttlMs, features };
-    return features;
+    return inFlight;
   };
 }

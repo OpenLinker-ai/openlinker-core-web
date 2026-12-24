@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  deferred,
   discoveryDocument,
   expireFeatureCache,
   installHarness,
   json,
+  nextTurns,
   recordFetch,
   requestedPaths,
 } from "./presence-test-harness.mjs";
@@ -155,9 +157,12 @@ test("B7 the playground header shows the state only with the switch on", async (
   assert.equal(badges(off).length, 0);
 });
 
-function pageFetch(presence) {
+function pageFetch(presence, discovery) {
   return recordFetch((call) => {
-    if (call.path === "/.well-known/openlinker.json") return json(discoveryDocument(presence));
+    if (call.path === "/.well-known/openlinker.json") {
+      if (discovery) return discovery.promise.then(() => json(discoveryDocument(presence)));
+      return json(discoveryDocument(presence));
+    }
     if (call.path === "/api/v1/agents/runtime-agent") return json(agent({ connection_state: "offline" }));
     if (call.path === "/api/v1/agents/runtime-agent/skill-scores") return json({ items: [] });
     if (call.path === "/api/v1/agents") return json({ items: [agent({ connection_state: "full" })], total: 1, page: 1, size: 20 });
@@ -199,3 +204,26 @@ for (const [presence, expected] of [
     );
   });
 }
+
+test("P1-6 pages that read the switch start their own requests without waiting for discovery", async (t) => {
+  expireFeatureCache();
+  const discovery = deferred();
+  const calls = pageFetch(true, discovery);
+  const pages = [
+    [AgentDetailPage({ params: Promise.resolve({ slug: "runtime-agent" }) }), "GET /api/v1/agents/runtime-agent"],
+    [LibraryPage({ searchParams: Promise.resolve({}) }), "GET /api/v1/agents"],
+    [
+      PlaygroundPage({ params: Promise.resolve({ slug: "runtime-agent" }), searchParams: Promise.resolve({}) }),
+      "GET /api/v1/agents/runtime-agent",
+    ],
+    [CreatorAgentsPage({ searchParams: Promise.resolve({}) }), "GET /api/v1/creator/agents"],
+  ];
+  await nextTurns();
+  for (const [, firstRequest] of pages) {
+    assert.ok(requestedPaths(calls).includes(firstRequest), `${firstRequest}\n${requestedPaths(calls).join("\n")}`);
+  }
+  discovery.resolve();
+  for (const [page] of pages) {
+    assert.equal(badges(await render(t, await page)).length, 1);
+  }
+});

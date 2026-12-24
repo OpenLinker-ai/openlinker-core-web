@@ -58,6 +58,7 @@ export default async function AgentSettingsPage({
         };
 
   let found: EditableAgent | null;
+  const featuresPromise = getPlatformFeatures();
   try {
     found = await fetchCreatorAgentByParam<EditableAgent>(slugParam);
   } catch (error) {
@@ -68,7 +69,9 @@ export default async function AgentSettingsPage({
   if (!agent) {
     notFound();
   }
-  const offlineWaitSeconds = await fetchAgentOfflineWaitSeconds(await getPlatformFeatures(), agent);
+  const offlineWaitSeconds = agent.connection_mode === "runtime"
+    ? await fetchAgentOfflineWaitSeconds(await featuresPromise, agent)
+    : null;
 
   return (
     <>

@@ -2,9 +2,11 @@
 
 import type { FormEvent } from "react";
 import { useId, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { useApi } from "@/hooks/use-api";
 import { localizedErrorMessage } from "@/lib/api";
+import { readPlatformFeaturesInBrowser } from "@/lib/platform-features-client";
 import type { Locale } from "@/lib/i18n";
 import { agentPresenceMessages } from "@/messages/agent-presence";
 
@@ -33,6 +35,7 @@ export function AgentOfflineWaitSetting({
 }) {
   const copy = agentPresenceMessages[locale].offlineWait;
   const { fetch: apiFetch } = useApi();
+  const router = useRouter();
   const selectId = useId();
   const [savedSeconds, setSavedSeconds] = useState(initialSeconds);
   const [seconds, setSeconds] = useState(initialSeconds);
@@ -50,6 +53,11 @@ export function AgentOfflineWaitSetting({
     setSaving(true);
     setError(null);
     try {
+      const features = await readPlatformFeaturesInBrowser();
+      if (!features.agentPresence) {
+        router.refresh();
+        return;
+      }
       const updated = await apiFetch<OwnerSettings>(
         `/api/v1/creator/agents/${encodeURIComponent(agentId)}/owner-settings`,
         { method: "PUT", body: { offline_wait_seconds: seconds } },
@@ -60,6 +68,10 @@ export function AgentOfflineWaitSetting({
       setSeconds(stored);
     } catch (err) {
       setError(localizedErrorMessage(err, locale, copy.failed));
+      const status = typeof err === "object" && err !== null && "status" in err ? Number(err.status) : 0;
+      if ([403, 404].includes(status)) {
+        router.refresh();
+      }
     } finally {
       setSaving(false);
     }

@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  deferred,
   discoveryDocument,
   expireFeatureCache,
+  gatedRequests,
   installHarness,
   json,
+  nextTurns,
   recordFetch,
   requestedPaths,
 } from "./presence-test-harness.mjs";
@@ -37,14 +40,35 @@ function agent(overrides = {}) {
   };
 }
 
-function pageFetch({ presence, agentData = agent(), settings }) {
-  return recordFetch((call) => {
-    if (call.path === "/.well-known/openlinker.json") return json(discoveryDocument(presence));
-    if (call.path === "/api/v1/creator/agents/by-slug/runtime-agent") return json(agentData);
-    if (call.path === `/api/v1/creator/agents/${agentId}`) return json(agentData);
-    if (call.path === settingsPath) return settings ? settings(call) : undefined;
+function pageFetch(options) {
+  const state = { agentData: agent(), settings: undefined, discovery: undefined, ...options };
+  const calls = recordFetch((call) => {
+    if (call.path === "/.well-known/openlinker.json") {
+      if (state.discovery) return state.discovery.promise.then(() => json(discoveryDocument(state.presence)));
+      return json(discoveryDocument(state.presence));
+    }
+    if (call.path === "/api/v1/creator/agents/by-slug/runtime-agent") return json(state.agentData);
+    if (call.path === `/api/v1/creator/agents/${agentId}`) return json(state.agentData);
+    if (call.path === settingsPath) return state.settings ? state.settings(call) : undefined;
     return json({ items: [] });
   });
+  calls.state = state;
+  return calls;
+}
+
+function settingFetch(options) {
+  const state = { presence: true, put: undefined, ...options };
+  const calls = recordFetch((call) => {
+    if (call.path === "/.well-known/openlinker.json") return json(discoveryDocument(state.presence));
+    if (call.path === settingsPath && call.method === "PUT") {
+      return state.put
+        ? state.put(call)
+        : json({ agent_id: agentId, offline_wait_seconds: call.body.offline_wait_seconds });
+    }
+    return undefined;
+  });
+  calls.state = state;
+  return calls;
 }
 
 function section(container) {
@@ -126,12 +150,7 @@ test("O6 a stored value outside the presets stays selected", async (t) => {
 });
 
 test("O7 O9 saving sends one PUT with only the duration and keeps the new value", async (t) => {
-  const calls = recordFetch((call) => {
-    if (call.path === settingsPath && call.method === "PUT") {
-      return json({ agent_id: agentId, offline_wait_seconds: call.body.offline_wait_seconds });
-    }
-    return undefined;
-  });
+  const calls = settingFetch();
   const container = await render(
     t,
     createElement(AgentOfflineWaitSetting, { agentId, initialSeconds: 600, locale: "en" }),
@@ -145,18 +164,18 @@ test("O7 O9 saving sends one PUT with only the duration and keeps the new value"
   await choose(select, "3600");
   assert.equal(save.disabled, false);
   await click(save);
-  assert.deepEqual(calls, [
-    { method: "PUT", path: settingsPath, search: "", body: { offline_wait_seconds: 3600 } },
-  ]);
+  assert.deepEqual(
+    calls.filter((call) => call.path === settingsPath),
+    [{ method: "PUT", path: settingsPath, search: "", body: { offline_wait_seconds: 3600 } }],
+  );
   assert.equal(container.querySelector("select").value, "3600");
   assert.equal(container.querySelector("button").disabled, true);
   assert.equal(container.querySelector('[role="alert"]'), null);
 });
 
 test("O8 a failed save says so and leaves the choice unsaved for a retry", async (t) => {
-  const calls = recordFetch((call) => {
-    if (call.path === settingsPath) return json({ error: { code: "FORBIDDEN", message: "not enabled" } }, 403);
-    return undefined;
+  const calls = settingFetch({
+    put: () => json({ error: { code: "FORBIDDEN", message: "not enabled" } }, 403),
   });
   const container = await render(
     t,
@@ -164,10 +183,86 @@ test("O8 a failed save says so and leaves the choice unsaved for a retry", async
   );
   await choose(container.querySelector("select"), "60");
   await click(container.querySelector("button"));
-  assert.equal(calls.length, 1);
+  assert.equal(gatedRequests(calls).length, 1);
   assert.ok(container.querySelector('[role="alert"]'));
   assert.equal(container.querySelector("select").value, "60");
   assert.equal(container.querySelector("button").disabled, false);
   await click(container.querySelector("button"));
-  assert.equal(calls.length, 2);
+  assert.equal(gatedRequests(calls).length, 2);
+});
+
+test("P0-1 a settings render right after Core turns the switch off asks for nothing gated", async (t) => {
+  expireFeatureCache();
+  const calls = pageFetch({
+    presence: true,
+    settings: () => json({ agent_id: agentId, offline_wait_seconds: 1800 }),
+  });
+  assert.ok(section(await settingsPage(t)));
+  assert.equal(gatedRequests(calls).length, 1);
+
+  calls.state.presence = false;
+  assert.equal(section(await settingsPage(t)), null);
+  assert.equal(gatedRequests(calls).length, 1, "no further request to a gated endpoint");
+});
+
+test("P0-1 saving after Core turns the switch off sends nothing and asks for a fresh page", async (t) => {
+  const calls = settingFetch();
+  const container = await render(
+    t,
+    createElement(AgentOfflineWaitSetting, { agentId, initialSeconds: 600, locale: "en" }),
+  );
+  await choose(container.querySelector("select"), "3600");
+  const refreshes = globalThis.presenceTest.refreshes;
+  calls.state.presence = false;
+  await click(container.querySelector("button"));
+  assert.equal(gatedRequests(calls).length, 0);
+  assert.equal(globalThis.presenceTest.refreshes, refreshes + 1);
+  assert.equal(container.querySelector("button").disabled, false, "nothing was saved");
+});
+
+test("P0-1 a save that finds the endpoint gone after the re-check fails soft", async (t) => {
+  const calls = settingFetch({ put: () => undefined });
+  const container = await render(
+    t,
+    createElement(AgentOfflineWaitSetting, { agentId, initialSeconds: 600, locale: "en" }),
+  );
+  await choose(container.querySelector("select"), "3600");
+  const refreshes = globalThis.presenceTest.refreshes;
+  await click(container.querySelector("button"));
+  assert.equal(gatedRequests(calls).length, 1);
+  assert.equal(globalThis.presenceTest.refreshes, refreshes + 1);
+  assert.equal(container.querySelector("button").disabled, false, "nothing was saved");
+  assert.equal(container.querySelector("select").value, "3600");
+});
+
+test("P1-6 the settings page looks the Agent up without waiting for discovery", async (t) => {
+  expireFeatureCache();
+  const discovery = deferred();
+  const calls = pageFetch({
+    presence: true,
+    discovery,
+    settings: () => json({ agent_id: agentId, offline_wait_seconds: 1800 }),
+  });
+  const page = SettingsPage({ params: Promise.resolve({ id: "runtime-agent" }) });
+  await nextTurns();
+  assert.ok(requestedPaths(calls).includes("GET /api/v1/creator/agents/by-slug/runtime-agent"));
+  assert.equal(gatedRequests(calls).length, 0);
+  discovery.resolve();
+  assert.ok(section(await render(t, await page)));
+  assert.equal(gatedRequests(calls).length, 1);
+});
+
+test("P1-6 a settings page for an Agent that is not a Runtime Agent never waits for discovery", async (t) => {
+  expireFeatureCache();
+  const discovery = deferred();
+  t.after(() => discovery.resolve());
+  const calls = pageFetch({
+    presence: true,
+    discovery,
+    agentData: agent({ connection_mode: "direct_http", endpoint_url: "https://agent.example.test/run" }),
+  });
+  const container = await render(t, await SettingsPage({ params: Promise.resolve({ id: "runtime-agent" }) }));
+  assert.equal(section(container), null);
+  assert.match(container.textContent, /Runtime Agent/);
+  assert.equal(gatedRequests(calls).length, 0);
 });

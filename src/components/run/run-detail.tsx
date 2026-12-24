@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { RunEventStream } from "@/components/run/run-event-stream";
@@ -275,6 +275,17 @@ export function RunDetail({
   const copy = runDetailMessages[locale];
   const [copied, setCopied] = useState(false);
   const [eventWaitPhase, setEventWaitPhase] = useState<RunEventWaitPhase>("queued");
+  const liveState = useMemo(
+    () => run && (run.dispatch_state === "executing" || presenceEnabled || eventWaitPhase === "host_lock")
+      ? {
+          dispatch_state: run.dispatch_state,
+          cancel_state: run.cancel_state ?? undefined,
+          attempt_count: run.attempt_count ?? undefined,
+          active_attempt_id: run.active_attempt_id ?? undefined,
+        }
+      : undefined,
+    [eventWaitPhase, presenceEnabled, run],
+  );
   if (!run) {
     return (
       <div className="ol-panel ol-panel-pad text-[13px] font-semibold text-[color:var(--ol-muted)]">
@@ -297,6 +308,7 @@ export function RunDetail({
     status: view.status,
     cancelState: view.cancelState,
     eventPhase: eventWaitPhase,
+    attemptCount: view.attemptCount,
   });
   // Delivery targets belong to the caller account, not to the Agent creator.
   const deliverySettingsHref = `/connect?tab=delivery&run_id=${encodeURIComponent(view.id)}`;
@@ -320,7 +332,11 @@ export function RunDetail({
   return (
     <div className="space-y-5">
       {view.status === "running" ? (
-        <RunDetailLiveUpdates runId={view.id} status={view.status} />
+        <RunDetailLiveUpdates
+          runId={view.id}
+          status={view.status}
+          liveState={liveState}
+        />
       ) : null}
       <section className="ol-panel overflow-hidden">
         <div className="grid items-center gap-4 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_auto]">
@@ -1381,7 +1397,20 @@ function NextActionPanel({ locale, action }: { locale: Locale; action?: RunNextA
   );
 }
 
-function RunDetailLiveUpdates({ runId, status }: { runId: string; status: string }) {
+function RunDetailLiveUpdates({
+  runId,
+  status,
+  liveState,
+}: {
+  runId: string;
+  status: string;
+  liveState?: {
+    dispatch_state?: string;
+    cancel_state?: string;
+    attempt_count?: number;
+    active_attempt_id?: string;
+  };
+}) {
   const router = useRouter();
   const { fetch: apiFetch, isAuthenticated } = useApi();
   useEffect(() => {
@@ -1390,11 +1419,12 @@ function RunDetailLiveUpdates({ runId, status }: { runId: string; status: string
     void watchRunStatus({
       runId,
       status,
+      liveState,
       signal: controller.signal,
-      fetchRun: (path, options) => apiFetch<{ status: string }>(path, options),
+      fetchRun: (path, options) => apiFetch(path, options),
       onChange: () => router.refresh(),
     });
     return () => controller.abort();
-  }, [apiFetch, isAuthenticated, router, runId, status]);
+  }, [apiFetch, isAuthenticated, liveState, router, runId, status]);
   return null;
 }
