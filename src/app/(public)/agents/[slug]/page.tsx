@@ -46,6 +46,7 @@ interface AgentDetail {
   tags: string[];
   total_calls: number;
   certification_status?: "unreviewed" | "pending" | "certified" | "rejected";
+  session_isolation?: string;
   availability?: {
     status: "unknown" | "healthy" | "degraded" | "unreachable";
     label?: string;
@@ -302,6 +303,7 @@ export default async function AgentDetailPage({
             connectionState={agent.connection_state}
             locale={locale}
             readiness={agent.readiness}
+            sessionIsolation={agent.session_isolation}
             skills={skillsWithStatus}
           />
 

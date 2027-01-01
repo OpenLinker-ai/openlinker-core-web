@@ -127,6 +127,7 @@ type RuntimeWorkbench = {
     active_node_count: number;
     active_session_count: number;
     ready_session_count: number;
+    session_isolation?: string;
     draining_session_count: number;
     total_capacity: number;
     total_inflight: number;
@@ -881,6 +882,9 @@ function RuntimeWorkbenchPanel({
           notCallable: "未达可调用",
           activeNodes: "在线 Runtime Node",
           sessions: "可用 Session",
+          isolation: "订单隔离",
+          isolationReported: "Node 已上报",
+          isolationNotReported: "未上报",
           capacity: "执行容量",
           queuedRuns: "等待执行",
           activeRuns: "正在执行",
@@ -914,6 +918,9 @@ function RuntimeWorkbenchPanel({
           notCallable: "Not callable",
           activeNodes: "Online Runtime Nodes",
           sessions: "Ready sessions",
+          isolation: "Order isolation",
+          isolationReported: "Reported by Node",
+          isolationNotReported: "Not reported",
           capacity: "Execution capacity",
           queuedRuns: "Waiting",
           activeRuns: "In progress",
@@ -984,6 +991,12 @@ function RuntimeWorkbenchPanel({
   const callable = Boolean(workbenchAgent.readiness_callable);
   const queuedRuns = Number(runtime.pending_run_count ?? 0) + Number(runtime.retry_wait_run_count ?? 0);
   const activeRuns = Number(runtime.offered_run_count ?? 0) + Number(runtime.executing_run_count ?? 0);
+  const isolationValues: Record<string, string> = {
+    reported: copy.isolationReported,
+    not_reported: copy.isolationNotReported,
+    unknown: "—",
+  };
+  const isolation = isolationValues[runtime.session_isolation ?? ""];
 
   return (
     <div className="ol-panel ol-panel-pad space-y-3">
@@ -1020,6 +1033,11 @@ function RuntimeWorkbenchPanel({
           value={formatDate(runtime.last_assignment_at, locale, hydrated)}
         />
         <WorkbenchMetric label={copy.lastResult} value={formatDate(runtime.last_result_at, locale, hydrated)} />
+        {isolation ? (
+          <div className="col-span-2">
+            <WorkbenchMetric label={copy.isolation} value={isolation} />
+          </div>
+        ) : null}
       </div>
 
       <details className="rounded-xl border border-[color:var(--ol-line)] bg-[color:var(--ol-soft)] px-3 py-2">

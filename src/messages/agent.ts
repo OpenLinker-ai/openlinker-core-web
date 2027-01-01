@@ -204,6 +204,7 @@ type RuntimeDiagnosticMessages = {
   recent_dispatch_timeout: string;
   recent_retry_exhausted: string;
   runtime_ready: string;
+  runtime_isolation_not_reported: string;
 };
 
 export type RuntimeDiagnosticCode = keyof RuntimeDiagnosticMessages;
@@ -218,6 +219,7 @@ export const runtimeDiagnosticMessages = {
     recent_dispatch_timeout: "最近有运行在被 Runtime Worker 接收前超时。请检查连接、容量，以及 Worker 是否已停止接收新任务。",
     recent_retry_exhausted: "最近有运行已经耗尽自动重试。请查看运行详情，再决定是否使用相同输入重新运行。",
     runtime_ready: "Runtime Worker 连接和近期运行未发现异常。",
+    runtime_isolation_not_reported: "在线的 Node 中至少有一个没有上报订单隔离。请升级 Agent Node，并让 SESSION_ISOLATION 保持开启；HTTP、命令和 A2A 接入没有这项能力。",
   },
   en: {
     runtime_not_applicable: "This Agent connects through a public endpoint or MCP. Use the health check to verify availability.",
@@ -228,6 +230,7 @@ export const runtimeDiagnosticMessages = {
     recent_dispatch_timeout: "A recent run timed out before Runtime Worker accepted it. Check connectivity, capacity, and whether the Worker has stopped accepting new work.",
     recent_retry_exhausted: "A recent run exhausted automatic retries. Review Run detail before running it again with the same input.",
     runtime_ready: "No issues found with the Runtime Worker connection or recent runs.",
+    runtime_isolation_not_reported: "At least one online Node does not report order isolation. Upgrade Agent Node and keep SESSION_ISOLATION on. HTTP, command and A2A services do not have this capability.",
   },
 } as const satisfies Record<Locale, RuntimeDiagnosticMessages>;
 

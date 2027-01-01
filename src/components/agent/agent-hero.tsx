@@ -13,6 +13,7 @@
 
 import { AgentConnectionBadge } from "@/components/agent/agent-connection-badge";
 import type { Locale } from "@/lib/i18n";
+import { sessionIsolationDisplay } from "@/lib/i18n-labels";
 
 interface AgentHeroProps {
   slug: string;
@@ -34,6 +35,7 @@ interface AgentHeroProps {
     verified?: boolean;
     certified?: boolean;
   };
+  sessionIsolation?: string;
   /** 后端 sibling A 提供，无则降级隐藏。
    *  status 来自 Module B (skill benchmark)：verified/pending/failed/not_run；缺省时不渲染状态后缀。 */
   skills?: { id: string; name: string; status?: "verified" | "pending" | "failed" | "not_run" }[];
@@ -101,6 +103,7 @@ export function AgentHero({
   connectionState,
   locale = "zh",
   readiness,
+  sessionIsolation,
   skills,
 }: AgentHeroProps) {
   const copy =
@@ -153,6 +156,7 @@ export function AgentHero({
   const verifiedChip = readiness?.verified
     ? { label: copy.verified, className: "ol-chip-blue" }
     : { label: copy.notVerified, className: "ol-chip-mint" };
+  const isolation = sessionIsolationDisplay(sessionIsolation, locale);
 
   return (
     <aside className="ol-panel ol-panel-pad flex h-full min-w-0 flex-col overflow-hidden">
@@ -226,6 +230,11 @@ export function AgentHero({
         <span className={`ol-chip ${verifiedChip.className} h-[30px] px-3 text-[13px]`}>
           {verifiedChip.label}
         </span>
+        {isolation ? (
+          <span className={`ol-chip ${isolation.reported ? "ol-chip-blue" : "ol-chip-mint"} h-[30px] px-3 text-[13px]`}>
+            {`${isolation.label}${locale === "zh" ? "：" : ": "}${isolation.value}`}
+          </span>
+        ) : null}
         {readiness?.certified ? (
           <span className="ol-chip ol-chip-green h-[30px] px-3 text-[13px]">
             {copy.certified}

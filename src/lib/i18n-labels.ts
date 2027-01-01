@@ -77,6 +77,50 @@ const RUN_ERROR_MESSAGES: LabelMap = {
     zh: "Agent 的模型服务没有返回完整结果，本轮没有产出。可以重发这一轮；连续出现时查看运行事件里的中断原因。",
     en: "The Agent's model service did not return a complete result, so this turn produced no output. Send the turn again; if it keeps happening, check the interruption reason in the run events.",
   },
+  PROVIDER_AUTH_FAILED: {
+    zh: "Agent 的模型账号没有登录，或登录、密钥已失效。需要 Agent 的所有者处理后再重试。",
+    en: "The Agent's model account is signed out, or its login or key was refused. The Agent owner needs to fix this before you retry.",
+  },
+  PROVIDER_USAGE_LIMITED: {
+    zh: "Agent 的模型账号达到了用量或频率上限，请稍后重试。",
+    en: "The Agent's model account reached a usage or rate limit. Try again later.",
+  },
+  PROVIDER_UNREACHABLE: {
+    zh: "Agent 的模型服务暂时连不上或过载，请稍后重试。",
+    en: "The Agent's model service could not be reached or was overloaded. Try again later.",
+  },
+  PROVIDER_UNRESPONSIVE: {
+    zh: "Agent 的程序没有按时启动。请稍后重试，连续出现时联系 Agent 的所有者。",
+    en: "The Agent program did not start in time. Try again later; if it keeps happening, contact the Agent owner.",
+  },
+  PROVIDER_PROTOCOL_ERROR: {
+    zh: "Agent 的程序返回了无法识别的内容，本轮没有产出。请联系 Agent 的所有者。",
+    en: "The Agent program returned something OpenLinker does not understand, so this turn produced no output. Contact the Agent owner.",
+  },
+  PROVIDER_INCOMPLETE: {
+    zh: "Agent 结束了本轮，但没有给出完整答案。可以重发这一轮；连续出现时请缩小任务范围。",
+    en: "The Agent ended this turn without a complete answer. Send the turn again; if it keeps happening, make the task smaller.",
+  },
+  RESOURCE_LIMIT_EXCEEDED: {
+    zh: "任务占用的磁盘、内存或进程数超过了 Agent 的上限，已被停止。请缩小任务范围后重试。",
+    en: "The task used more disk, memory or processes than the Agent allows, so it was stopped. Make the task smaller, then retry.",
+  },
+  RESOURCE_USAGE_UNAVAILABLE: {
+    zh: "Agent 所在的电脑测不到任务的资源用量，任务已被停止。请稍后重试。",
+    en: "The Agent's computer could not measure what the task used, so the task was stopped. Try again later.",
+  },
+  SESSION_ISOLATION_UNVERIFIED: {
+    zh: "Agent 的订单隔离没有通过检查，任务没有开始。请联系 Agent 的所有者。",
+    en: "The Agent's order isolation did not pass its check, so the task did not start. Contact the Agent owner.",
+  },
+  MCP_TOOLS_UNAVAILABLE: {
+    zh: "Agent 用不了为它选择的 MCP 工具，本轮没有产出。请稍后重试；连续出现时联系 Agent 的所有者。",
+    en: "The Agent could not use the MCP tools selected for it, so this turn produced no output. Try again later; if it keeps happening, contact the Agent owner.",
+  },
+  DELEGATION_UNFINISHED: {
+    zh: "Agent 委派出去的任务没有完成，因此没有最终结果。",
+    en: "A task the Agent delegated did not finish, so there is no final result.",
+  },
   UNSUPPORTED_CONNECTION_MODE: {
     zh: "该 Agent 的连接模式不受支持，请检查接入配置。",
     en: "This Agent uses an unsupported connection mode. Check its connection settings.",
@@ -374,6 +418,24 @@ export function availabilityStatusHint(
   const key = status?.trim() || "unknown";
   const fallback = AVAILABILITY_HINTS[key]?.[locale] ?? AVAILABILITY_HINTS.unknown[locale];
   return localizedBackendText(backendHint, locale, fallback);
+}
+
+const SESSION_ISOLATION_VALUES: LabelMap = {
+  reported: { zh: "已开启（卖家上报）", en: "On (seller-reported)" },
+  not_reported: { zh: "未上报", en: "Not reported" },
+  not_applicable: { zh: "未上报", en: "Not reported" },
+};
+
+export function sessionIsolationDisplay(
+  status: string | null | undefined,
+  locale: Locale,
+): { reported: boolean; label: string; value: string } | null {
+  if (typeof status !== "string" || !Object.hasOwn(SESSION_ISOLATION_VALUES, status)) return null;
+  return {
+    reported: status === "reported",
+    label: locale === "zh" ? "订单隔离" : "Order isolation",
+    value: SESSION_ISOLATION_VALUES[status][locale],
+  };
 }
 
 export function runStatusLabel(status: string | null | undefined, locale: Locale): string {

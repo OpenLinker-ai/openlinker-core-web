@@ -96,7 +96,7 @@ const MODES: Record<Mode, ModeSpec> = {
       "worker = RuntimeWorker(platform_url=platform_url, node_id=node_id, agent_id=agent_id, agent_token=agent_token, mtls=mtls, store=store, handler=handler)",
       "await worker.run()",
       "",
-      "# 已有 HTTP、命令、Codex 或 A2A 服务时，可暂用 Agent Node Adapter。",
+      "# 已有 HTTP、命令、A2A 服务，或本机的 Codex、Claude、Gemini CLI 时，可暂用 Agent Node Adapter。",
     ].join("\n"),
     bullets: ["Go / TypeScript / Python 语义一致", "生产环境必须使用持久化 Runtime Store", "Agent Node Adapter 仅用于临时适配已有服务"],
   },
@@ -317,7 +317,7 @@ function codeForLocale(mode: Mode, code: string, locale: Locale) {
       .replace("# 2. 选择一种服务端 SDK；下面是各语言的真实公开入口", "# 2. Choose a server-side SDK; these are the public entry points")
       .replace("# TypeScript（仅服务端）: @openlinker/sdk/runtime", "# TypeScript (server-only): @openlinker/sdk/runtime")
       .replace("# Python（异步）: openlinker.runtime", "# Python (async): openlinker.runtime")
-      .replace("# 已有 HTTP、命令、Codex 或 A2A 服务时，可暂用 Agent Node Adapter。", "# Existing HTTP, command, Codex, or A2A services can temporarily use Agent Node Adapter.");
+      .replace("# 已有 HTTP、命令、A2A 服务，或本机的 Codex、Claude、Gemini CLI 时，可暂用 Agent Node Adapter。", "# Existing HTTP, command, or A2A services, and a local Codex, Claude, or Gemini CLI, can temporarily use Agent Node Adapter.");
   }
   return code;
 }
