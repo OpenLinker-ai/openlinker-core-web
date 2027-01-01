@@ -89,12 +89,14 @@ export async function requestBodyWithLimit(
 export async function responseBodyWithLimit(
   response: Response,
   emptyBody = false,
+  limit = MAX_PROXY_BODY_BYTES,
 ): Promise<Uint8Array | null> {
   if (emptyBody) return null;
-  if (contentLengthExceeds(response.headers)) {
+  if (contentLengthExceeds(response.headers, limit)) {
+    void response.body?.cancel().catch(() => {});
     throw new BodyTooLargeError("Upstream response body is too large");
   }
-  return readBodyWithLimit(response.body);
+  return readBodyWithLimit(response.body, limit);
 }
 
 function bytesToArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -132,13 +134,13 @@ export function payloadTooLargeResponse(
   );
 }
 
-export function upstreamResponseTooLargeResponse(path: string): Response {
+export function upstreamResponseTooLargeResponse(path: string, limit = MAX_PROXY_BODY_BYTES): Response {
   return Response.json(
     {
       error: {
         code: "UPSTREAM_RESPONSE_TOO_LARGE",
         message: "Upstream response body is too large.",
-        details: { path, limit_bytes: MAX_PROXY_BODY_BYTES },
+        details: { path, limit_bytes: limit },
       },
     },
     {
@@ -146,4 +148,43 @@ export function upstreamResponseTooLargeResponse(path: string): Response {
       headers: { "Cache-Control": "no-store" },
     },
   );
+}
+
+const sessionID = "[\\da-f]{8}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{12}";
+const sessionFile = new RegExp("^/api/v1/collaboration/sessions/" + sessionID + "/turns/" + sessionID + "/files/" + sessionID + "$", "i");
+const maxSessionBytes = 30000000;
+const sessionMaterial = new RegExp("^/api/v1/collaboration/next/sessions/" + sessionID + "/materials/" + sessionID + "$");
+
+export function responseBodyLimit(method: string, path: string): number {
+  return method === "GET" && sessionMaterial.test(path) ? 14 * 1024 * 1024 : MAX_PROXY_BODY_BYTES;
+}
+
+export function workSessionFile(path: string, upstream: Response, headers: Headers): Response | null {
+  if (!sessionFile.test(path) || !upstream.ok) return null;
+  const encoding = upstream.headers.get("content-encoding")?.toLowerCase();
+  const declared = encoding && encoding !== "identity" ? null : upstream.headers.get("content-length");
+  if (upstream.status !== 200 || !upstream.body
+    || upstream.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/octet-stream"
+    || (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maxSessionBytes))) {
+    void upstream.body?.cancel().catch(() => {});
+    return Response.json({ error: { code: "INVALID_UPSTREAM_FILE" } }, { status: 502, headers: { "Cache-Control": "private, no-store" } });
+  }
+  let transferred = 0;
+  const stream = upstream.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(bytes, controller) {
+      transferred += bytes.byteLength;
+      if (transferred > maxSessionBytes || (declared !== null && transferred > Number(declared))) {
+        throw new BodyTooLargeError("File exceeds its limit");
+      }
+      controller.enqueue(bytes);
+    },
+    flush() {
+      if (declared !== null && transferred !== Number(declared)) throw new Error("Incomplete upstream file");
+    },
+  }));
+  headers.set("Cache-Control", "private, no-store");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+  if (declared !== null) headers.set("Content-Length", declared);
+  return new Response(stream, { status: 200, headers });
 }

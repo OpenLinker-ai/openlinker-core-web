@@ -2,6 +2,8 @@ import { McpMetadataEditor } from "@/components/resources/mcp-metadata-editor";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AgentPolicy } from "@/components/collaboration/requests";
+import { InvitationSetting } from "@/components/collaboration/sharing";
 import { AgentOfflineWaitSetting } from "@/components/creator/agent-offline-wait-setting";
 import {
   AgentSettingsPanel,
@@ -69,8 +71,9 @@ export default async function AgentSettingsPage({
   if (!agent) {
     notFound();
   }
-  const offlineWaitSeconds = agent.connection_mode === "runtime"
-    ? await fetchAgentOfflineWaitSeconds(await featuresPromise, agent)
+  const features = agent.connection_mode === "runtime" ? await featuresPromise : null;
+  const offlineWaitSeconds = features
+    ? await fetchAgentOfflineWaitSeconds(features, agent)
     : null;
 
   return (
@@ -102,6 +105,10 @@ export default async function AgentSettingsPage({
         </div>
 
         <AgentSettingsPanel agent={agent} locale={locale} />
+        <InvitationSetting agentId={agent.id} locale={locale} />
+        {features?.agentInteractions && (
+          <AgentPolicy id={agent.id} name={agent.name} locale={locale}/>
+        )}
         {offlineWaitSeconds !== null ? (
           <AgentOfflineWaitSetting
             key={agent.id}

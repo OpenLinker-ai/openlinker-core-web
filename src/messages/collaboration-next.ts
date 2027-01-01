@@ -1,0 +1,297 @@
+import type { Locale } from "@/lib/i18n";
+
+const labels = {
+  title: ["工作台", "Workbench"],
+  summary: ["按事项核对待办、提醒和交接", "Actions, notices and handover by item"],
+  signIn: ["登录后继续", "Sign in to continue"],
+  unavailable: ["暂时无法核实工作台权限，可从原入口核对。", "Workbench access could not be verified. You can still check the original pages."],
+  notOffered: ["此站点尚未开放工作台。", "The workbench is unavailable on this site."],
+  wrongVersion: ["此版本暂时无法处理该请求，请在原入口核对。", "This version cannot process the request. Check the original record."],
+  notVerified: ["尚未核实", "Not verified yet"],
+  open: ["尚未使用", "Still open"],
+  committed: ["已记录", "Recorded"],
+  rejected: ["已拒绝，请重新核对当前条件。", "Declined. Check current conditions before proceeding."],
+  closed_unused: ["已封空，未使用", "Closed without use"],
+  checkStatus: ["查证", "Check status"],
+  stopWaiting: ["停止等待", "Stop waiting"],
+  closeIntent: ["停止等待并封住这次请求", "Close unused request"],
+  closeHelp: ["若该请求还未使用，关闭后它将无法提交。已记录的结果和外部运行不受影响。", "This prevents a pending request from being submitted. Recorded results and external runs are unaffected."],
+  retryOriginal: ["原样重发", "Resend original"],
+  confirmRetry: ["确认原样重发", "Confirm resend"],
+  retryHelp: ["已核实这张票仍未使用。只重发本页保留的原请求，不能变更内容。", "The request is still open. Resend the exact request retained on this page."],
+  requestNo: ["请求号", "Request ID"],
+  ticketNo: ["操作号", "Operation ID"],
+  receiptDetails: ["查证依据", "Verification details"],
+  saveIntent: ["浏览器无法保存查证依据，请允许本次会话存储后重试。尚未提交。", "Allow session storage so the request can be verified. Nothing was submitted."],
+  unknownOperation: ["待查请求", "Request to verify"],
+  acceptedLocally: ["已记录执行请求，请核对原运行进度。", "Run request recorded. Check the run for progress."],
+  remindRecorded: ["已记录提醒请求", "Reminder request recorded"],
+  retryLater: ["请稍后再查证。", "Check again later."],
+  refreshBeforeConfirm: ["内容或权限已变，请核对当前状态后再确认。", "Details or access changed. Review the current state before confirming again."],
+  verifyOriginal: ["请查原记录，暂不能确认这次请求是否生效。", "Check the original record. The outcome is still unknown."],
+  lostCode: ["邀请码只显示一次。若未收到，请先关闭原邀请。", "The invitation code was shown once. Close the original invitation if you did not receive it."],
+  lostPreview: ["请重新读取原对象并预览。", "Reopen the original and preview it again."],
+  originalRequests: ["Agent 请求", "Agent requests"],
+  sections: ["工作台栏目", "Workbench sections"],
+  desk: ["待办", "Actions"],
+  notices: ["提醒", "Notices"],
+  handover: ["交接", "Handover"],
+  closeout: ["收尾", "Closeout"],
+  operations: ["查证记录", "Operations"],
+  checks: ["检查与回归", "Checks"],
+  sharing: ["分享与会话", "Sharing"],
+  devices: ["设备与委派", "Devices"],
+  delegation: ["运行委派", "Delegated runs"],
+  lanes: ["待办状态", "Action lanes"],
+  mine: ["待我处理", "Needs my attention"],
+  waiting: ["等待中", "Waiting"],
+  later: ["稍后", "Later"],
+  verify: ["待核实", "To verify"],
+  filter: ["筛选", "Filters"],
+  all: ["全部", "All"],
+  source: ["类型", "Type"],
+  role: ["角色", "Role"],
+  due: ["期限", "Due"],
+  overdue: ["已逾期", "Overdue"],
+  today: ["今天", "Today"],
+  week: ["七天内", "Within seven days"],
+  hard: ["限时处理", "Hard deadline"],
+  none: ["不限期", "No deadline"],
+  reset: ["清除筛选", "Reset filters"],
+  groups: ["待办分组", "Action groups"],
+  detail: ["待办详情", "Action details"],
+  back: ["返回列表", "Back to list"],
+  empty: ["当前没有轮到你的事项", "Nothing needs your attention"],
+  filtered: ["这个筛选下没有结果", "No results for these filters"],
+  emptyWaiting: ["当前没有等待中的事项", "Nothing is waiting"],
+  emptyLater: ["没有推迟的事项", "Nothing is snoozed"],
+  emptyVerify: ["当前没有待核实的事项", "Nothing needs verification"],
+  more: ["更多动作", "More actions"],
+  next: ["下一组", "Next groups"],
+  first: ["返回首页", "First page"],
+  invalidPage: ["此页已失效，请重新载入。", "This page has expired. Reload the list."],
+  unresolved: ["另有来源待核实", "Some sources still need verification"],
+  recheck: ["重查来源", "Check sources"],
+  continueSource: ["继续核查来源", "Continue checking"],
+  newer: ["已发现新结果", "New results available"],
+  viewNew: ["查看更新", "Show updates"],
+  unknown: ["暂无法核实", "Not verified yet"],
+  selectionHint: ["选择一项，核对当前状态和下一步", "Select an action to review its status and next step"],
+  openOriginal: ["前往原记录", "Open original"],
+  notCurrent: ["这一步已处理或已无法查看。", "This step has been handled or is no longer available."],
+  responsibility: ["当前责任人", "Responsible"],
+  since: ["开始时间", "Since"],
+  waitingSince: ["已等待", "Waiting for"],
+  lastChecked: ["上次核实", "Last checked"],
+  nextCheck: ["下次核对", "Next check"],
+  actionUnknown: ["核对当前事项", "Review current item"],
+  record: ["原入口", "Original pages"],
+  soft: ["预计截止", "Due"],
+  until: ["最迟处理", "Deadline"],
+  effective: ["实际恢复", "Resumes"],
+  requested: ["申请延至", "Requested until"],
+  pendingRound: ["本轮仍待决定", "This round is awaiting a decision"],
+  noControl: ["当前无法核定下一步，请从原入口查看。", "Check the original page for the current next step."],
+  expired: ["已到期", "Expired"],
+  now: ["现在", "Now"],
+  changeTime: ["改时间", "Change time"],
+  twoHours: ["两小时后", "In two hours"],
+  tomorrowSameTime: ["明天同一时刻", "Same time tomorrow"],
+  customTime: ["自选时间", "Choose a time"],
+  selectOffset: ["选择实际时差", "Choose a UTC offset"],
+  invalidWake: ["请在七天内选择有效的恢复时刻。", "Choose a valid time within seven days."],
+  confirmWake: ["确认稍后处理", "Confirm snooze"],
+  confirmReminder: ["确认提醒", "Confirm reminder"],
+  reminderHelp: ["仅登记本次提醒请求，接收取决于对方当前权限和设置。", "This records a request. Delivery depends on current access and preferences."],
+  verification: ["核实范围", "Coverage"],
+  unconfirmed: ["尚无法确认", "Not verified yet"],
+  notApplicable: ["不适用", "Not applicable"],
+  vacant: ["待补位", "Replacement needed"],
+  original: ["原人可办", "Current holder can act"],
+  specialist: ["交给专责查停", "Requires a designated operator"],
+  checked: ["截至此时均已核对", "All checked as of"],
+  checkedAt: ["核对时间", "Checked at"],
+  pendingDuty: ["仍有责任待核对", "Some responsibilities remain"],
+  previous: ["上一页", "Previous"],
+  following: ["下一页", "Next"],
+  oldNotices: ["协作提醒", "Collaboration notices"],
+  received: ["收到提醒", "New notice"],
+  approaching: ["即将截止", "Due soon"],
+  read: ["已读", "Read"],
+  emptyNotices: ["尚无提醒", "No notices"],
+  emptyRecent: ["尚无可查的操作", "No recent operations"],
+  recent: ["近 30 天记录", "Last 30 days"],
+  noRecent: ["无法核实这次操作", "This operation could not be verified"],
+  changeNotice: ["内容已变，请重新核对。", "Review the updated details."],
+  updateList: ["刷新列表", "Refresh list"],
+  dueUnknown: ["原记录未提供期限", "No deadline supplied"],
+  morePages: ["更多分组", "Group pages"],
+  limited: ["当前只能核对存量。", "Only existing responsibilities can be checked."],
+  handoffUnavailable: ["当前无法核实该入口的权限。", "Access to this section could not be verified."],
+} as const;
+
+const operations: Record<string, [string, string]> = {
+  "desk.snooze": ["稍后处理", "Snooze action"],
+  "desk.resume": ["恢复待办", "Resume action"],
+  "desk.remind": ["提醒对方", "Send reminder"],
+  "desk.read": ["标为已读", "Mark as read"],
+  "tracking.preview": ["预览跟踪范围", "Preview tracked changes"],
+  "tracking.create": ["跟踪变更", "Track changes"],
+  "tracking.refresh": ["重新检查变更", "Refresh checks"],
+  "tracking.acknowledge": ["确认变更", "Acknowledge changes"],
+  "tracking.end": ["结束跟踪", "End tracking"],
+  "regression.preview": ["预览组合回归", "Preview regression"],
+  "regression.start": ["申请组合回归", "Request regression"],
+  "regression.stop": ["申请停止回归", "Request stop"],
+  "required.policy": ["预览必备检查", "Preview required checks"],
+  "required.publish": ["发布事项", "Publish item"],
+  "required.eligibility": ["核对接手资格", "Check eligibility"],
+  "required.take": ["接手事项", "Take assignment"],
+  "required.bind": ["绑定检查连接", "Bind connection"],
+  "required.recheck": ["重新核对承办资格", "Recheck eligibility"],
+  "required.assembly": ["创建组合稿", "Create draft"],
+  "required.edit": ["修改组合稿", "Edit draft"],
+  "required.consent": ["征求许可", "Request consent"],
+  "required.preview": ["预览交付", "Preview delivery"],
+  "required.submit": ["提交交付", "Submit delivery"],
+  "required.decide": ["验收决定", "Review decision"],
+  "required.vote": ["本席表决", "Cast vote"],
+  "snapshot.declare": ["声明可分享内容", "Declare shareable content"],
+  "snapshot.undeclare": ["撤回声明", "Withdraw declaration"],
+  "snapshot.issue": ["签发分享邀请", "Issue invitation"],
+  "snapshot.apply": ["申请接收", "Request access"],
+  "snapshot.withdraw": ["撤回申请", "Withdraw request"],
+  "snapshot.close": ["关闭分享邀请", "Close invitation"],
+  "snapshot.preview": ["预览分享", "Preview shared excerpt"],
+  "snapshot.create": ["分享选段", "Share excerpt"],
+  "snapshot.revoke": ["撤销分享", "Revoke share"],
+  "snapshot.dismiss": ["移除分享", "Dismiss excerpt"],
+  "fresh.create": ["新建独立会话", "Create isolated session"],
+  "fresh.seal": ["确认会话成员", "Confirm session members"],
+  "fresh.preview": ["预览消息", "Preview message"],
+  "fresh.send": ["发送消息", "Send message"],
+  "proposal.reserve": ["准备上传", "Prepare upload"],
+  "proposal.chunk": ["上传文件段", "Upload file segment"],
+  "proposal.complete": ["完成上传", "Complete upload"],
+  "proposal.cancel": ["取消上传", "Cancel upload"],
+  "proposal.create": ["提交文件提议", "Propose files"],
+  "proposal.withdraw": ["撤回提议", "Withdraw proposal"],
+  "proposal.decline": ["拒绝提议", "Decline proposal"],
+  "proposal.preview": ["预览文件提议", "Preview proposal"],
+  "proposal.adopt": ["采纳文件提议", "Adopt proposal"],
+  "annotation.anchor": ["定位意见", "Anchor comment"],
+  "annotation.place": ["确认意见位置", "Place comment"],
+  "device.subscribe": ["启用设备通知", "Enable device notifications"],
+  "device.disable": ["停用设备通知", "Disable device notifications"],
+};
+
+const domains: Record<string, [string, string]> = {
+  work: ["事项", "Collaboration"], flows: ["阶段流程", "Workflows"], inclusions: ["选段许可", "Consent"],
+  interactions: ["Agent 请求", "Agent requests"], operations: ["操作记录", "Operations"], access: ["共享访问", "Access"],
+  sessions: ["会话", "Sessions"], checks: ["检查与回归", "Checks"], snapshots: ["定向分享", "Excerpts"],
+  proposals: ["文件提议", "File proposals"], delegation: ["运行委派", "Delegated runs"], rosters: ["名册", "Rosters"],
+  devices: ["设备通知", "Notifications"], plans: ["排期", "Schedules"],
+  personal: ["个人过渡状态", "Personal transition"],
+};
+const roles: Record<string, [string, string]> = {
+  O: ["事项负责人", "Item owner"], L: ["承办人", "Lead"], R: ["验收人", "Reviewer"], author: ["作者", "Author"],
+  executor: ["执行人", "Executor"], approver: ["审批人", "Approver"], owner: ["负责人", "Owner"],
+  member: ["成员", "Member"], operator: ["操作人", "Operator"], other: ["其他", "Other"],
+};
+const actions: Record<string, [string, string]> = {
+  fill_seat: ["补齐席位", "Fill a vacancy"], verify_offer: ["核对申请", "Verify application"],
+  accept_offer: ["确认接手", "Review invitation"], prepare: ["准备交付", "Prepare delivery"],
+  revise: ["修订交付", "Revise delivery"], answer: ["回答问题", "Answer question"],
+  check_answer: ["核对答复", "Review answer"], follow_up: ["跟进记录", "Follow up"],
+  review: ["核对交付", "Review delivery"], vote: ["参与会签", "Cast your vote"],
+  confirm_child: ["核对子项", "Review assignment"], confirm: ["确认执行阶段", "Confirm stage"],
+  confirm_stage: ["确认执行阶段", "Confirm stage"], plan: ["规划阶段", "Plan a stage"],
+  replan: ["重新安排执行", "Revise the plan"], resume: ["恢复流程", "Resume workflow"],
+  question: ["回答 Agent 提问", "Answer agent question"], approval: ["核对审批请求", "Review request"],
+  approve: ["核对审批请求", "Review request"], consent: ["核对选段许可", "Review consent"],
+  inclusion: ["核对选段许可", "Review consent"], access_application: ["核对访问申请", "Review access request"],
+  access_membership: ["等待访问确认", "Await access confirmation"], grant_active: ["核对访问权", "Review access"],
+  wait_review: ["本轮仍待决定", "Awaiting a decision"], wait_answer: ["等待答复", "Awaiting a response"],
+  wait_execution: ["等待执行", "Awaiting execution"], wait_stop: ["等待停止", "Awaiting stop confirmation"],
+  wait_acknowledgement: ["等待执行方确认", "Awaiting acknowledgement"], wait_gate: ["等待阶段回答", "Awaiting stage answer"],
+  wait_resume: ["等待恢复", "Awaiting resumption"], verify_execution: ["核实执行情况", "Check execution"],
+  delegation_wait: ["等待委派结果", "Awaiting delegated run"], delegation_verify: ["核实委派结果", "Verify delegated run"],
+  operation: ["查证原请求", "Check request"], session_applied: ["核对会话申请", "Review session request"],
+  session_proposed: ["核对会话提议", "Review proposal"], session_pending: ["核对会话提议", "Review proposal"],
+  session_active: ["核对会话", "Review session"], roster_invited: ["核对名册邀请", "Review roster invitation"],
+  session_session: ["管理会话", "Manage session"], session_invited: ["核对会话邀请", "Review session invite"],
+  session_proposal: ["核对会话提议", "Review session proposal"],
+  file_proposal: ["核对材料提议", "Review file proposal"], file_proposal_wait: ["等待材料处理", "Await file review"],
+  proposal_upload: ["核对私人上传", "Review private upload"],
+  snapshot_verify: ["核对摘录申请", "Verify excerpt request"],
+  snapshot_invitation: ["核对摘录邀请", "Review excerpt invitation"],
+  snapshot_application: ["核对接收申请", "Review excerpt request"],
+  snapshot_declaration: ["核对分享声明", "Review permission to share"],
+  snapshot_sent: ["核对发出的摘录", "Review sent excerpt"],
+  snapshot_received: ["核对收到的摘录", "Review received excerpt"],
+  roster_manager: ["管理名册", "Manage roster"], roster_member: ["核对名册成员资格", "Review membership"],
+  lead: ["承办责任", "Lead assignment"], owner: ["负责事项", "Item ownership"], reviewer: ["验收责任", "Review assignment"],
+};
+const reasons: Record<string, [string, string]> = {
+  round_pending: ["本轮仍待决定", "This round is awaiting a decision"],
+  answer_pending: ["尚未收到答复", "A response is pending"],
+  proof_unavailable: ["证明暂不可核对", "The proof cannot be verified yet"],
+  child_confirmation: ["等待确认子项", "Assignment confirmation is pending"],
+  source_blocked: ["来源暂不可核对", "The source cannot be verified yet"],
+  confirmation_pending: ["决定已记录，待执行方确认", "Decision recorded. Waiting for acknowledgement."],
+  execution_unknown: ["执行方已收到批准，启动情况待专责人员核实。你无需再次审批。", "Approval received. An operator must verify whether execution started. No further action is needed from you."],
+  verify_execution: ["未证实停止，待专责人员核实。你无需操作。", "Stop unconfirmed. An operator must check the run. No further action is needed from you."],
+  wait_execution: ["仍在执行，你无需操作。", "Execution in progress. No further action is needed from you."],
+  wait_stop: ["已请求停止，正在等待确认。", "Stop requested. Awaiting confirmation."],
+  stop_requested: ["已撤权并请求停止，尚未证实停止。", "Access revoked. Stop unconfirmed."],
+  pending_receipt: ["尚未查到确定结果", "No final receipt yet"],
+  owner_unavailable: ["原负责人当前不可用", "Original owner is unavailable"],
+  owner_retained: ["仍需原负责人处理", "The current owner must act"],
+  manager_unavailable: ["名册管理人当前不可用", "The roster manager is unavailable"],
+  session_unavailable: ["会话需进一步核对", "Session needs verification"],
+  grant_owner: ["需共享方处理", "Waiting for the owner"],
+  grant_unavailable: ["访问资格需进一步核对", "Access needs verification"],
+  proposal_pending: ["等待会话所有者核对", "Waiting for the session owner"],
+};
+
+function translated(values: Record<string, [string, string]>, key: string, locale: Locale, fallback: string) {
+  return Object.hasOwn(values, key) ? values[key][locale === "zh" ? 0 : 1] : fallback;
+}
+export const domainName = (key: string, locale: Locale) => translated(domains, key, locale, workbenchMessages[locale].unknown);
+export const roleName = (key: string, locale: Locale) => translated(roles, key, locale, workbenchMessages[locale].unknown);
+export const actionName = (key: string, locale: Locale) => translated(actions, key, locale, workbenchMessages[locale].actionUnknown);
+export const knownAction = (key: string) => Object.hasOwn(actions, key);
+export const reasonName = (key: string, locale: Locale) => translated(reasons, key, locale, workbenchMessages[locale].unknown);
+export function workCounts(locale: Locale, actions: number, groups?: number) {
+  if (locale === "zh") return groups === undefined ? "已找到 " + actions + " 个动作" : actions + " 个动作 · " + groups + " 组";
+  const count = actions + (actions === 1 ? " action" : " actions");
+  return groups === undefined ? count + " shown" : count + " · " + groups + (groups === 1 ? " group" : " groups");
+}
+
+export function intervalLabel(locale: Locale, delta: number, elapsed: boolean) {
+  const minutes = Math.floor(Math.abs(delta) / 60000);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor(minutes / 60) % 24;
+  const rest = minutes % 60;
+  const partial = minutes === 0 && delta !== 0;
+  if (locale === "zh") {
+    const prefix = elapsed ? "已等待" : delta < 0 ? "已逾期" : "剩余";
+    if (partial) return prefix + "不到 1 分钟";
+    const parts = [days && days + " 天", hours && hours + " 小时", rest && rest + " 分钟"];
+    return prefix + " " + (parts.filter(Boolean).join(" ") || "0 分钟");
+  }
+  const show = (n: number, unit: string) => n ? n + " " + unit + (n === 1 ? "" : "s") : "";
+  const parts = [show(days, "day"), show(hours, "hour"), show(rest, "minute")];
+  const duration = partial ? "Less than 1 minute" : parts.filter(Boolean).join(" ") || "0 minutes";
+  return duration + (elapsed ? " elapsed" : delta < 0 ? " overdue" : " left");
+}
+
+function translate(locale: Locale) {
+  const index = locale === "zh" ? 0 : 1;
+  return Object.fromEntries(Object.entries(labels).map(([key, pair]) => [key, pair[index]])) as Record<keyof typeof labels, string>;
+}
+export const workbenchMessages = { zh: translate("zh"), en: translate("en") };
+export function operationName(kind: string | null, locale: Locale) {
+  return kind && Object.hasOwn(operations, kind) ? operations[kind][locale === "zh" ? 0 : 1]
+    : workbenchMessages[locale].unknownOperation;
+}

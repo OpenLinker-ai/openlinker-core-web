@@ -1,14 +1,18 @@
+"use client";
+
+import { signOut } from "@/components/collaboration/next/devices/sign-out";
 import { Icon } from "@/components/ui/icon";
-import { signOut } from "@/lib/auth";
 import type { Locale } from "@/lib/i18n";
 
 export function SettingsSignOutButton({ locale = "zh" }: { locale?: Locale }) {
   return (
     <form
       className="w-full sm:w-auto"
-      action={async () => {
-        "use server";
-        await signOut({ redirectTo: "/" });
+      action="/api/auth/signout"
+      method="get"
+      onSubmit={event => {
+        event.preventDefault();
+        void signOut({ callbackUrl: "/" });
       }}
     >
       <button

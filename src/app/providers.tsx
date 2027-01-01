@@ -6,6 +6,8 @@ import { SessionProvider } from "next-auth/react";
 import { Suspense, useState, type ReactNode } from "react";
 
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
+import { DeviceLoginGuard } from "@/components/collaboration/next/devices/login-guard";
+import { NextSessionGuard } from "@/components/collaboration/next/session-guard";
 import { RouteTransitionFeedback } from "@/components/layout/route-transition-feedback";
 import { ClientLocaleContext } from "@/hooks/use-client-locale";
 import type { Locale } from "@/lib/i18n";
@@ -36,6 +38,8 @@ export function Providers({
     <ClientLocaleContext.Provider value={locale}>
       <SessionProvider session={session} {...sessionProviderOptions}>
         <SessionExpiryGuard />
+        <NextSessionGuard />
+        <DeviceLoginGuard />
         <Suspense fallback={null}>
           <RouteTransitionFeedback locale={locale} />
         </Suspense>

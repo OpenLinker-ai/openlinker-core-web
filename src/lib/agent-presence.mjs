@@ -38,12 +38,14 @@ export function runEventWaitPhase(events, runId) {
   return executed ? "dispatched" : "queued";
 }
 
-export function runWaitNotice({ enabled, waitingReason, dispatchState, status, cancelState, eventPhase, attemptCount }) {
+export function runWaitNotice({ enabled, sharingEnabled, waitingReason, dispatchState, status, cancelState, eventPhase, attemptCount }) {
   if (!ACTIVE_RUN_STATUSES.has(status) || cancelState) return null;
   if (eventPhase === "finished" || ["retry_wait", "terminal", "dead_letter"].includes(dispatchState)) return null;
   if (eventPhase === "host_lock" && Number(attemptCount) > 0 && dispatchState !== "executing") return null;
   if (eventPhase === "host_lock") return "host_lock";
   if (eventPhase === "dispatched") return null;
-  if (enabled !== true || dispatchState !== "pending") return null;
+  if (dispatchState !== "pending") return null;
+  if (sharingEnabled === true && waitingReason === "missing_feature") return "missing_feature";
+  if (enabled !== true) return null;
   return RUN_WAITING_REASONS.includes(waitingReason) ? waitingReason : null;
 }

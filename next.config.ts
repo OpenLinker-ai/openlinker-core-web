@@ -34,6 +34,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  skipProxyUrlNormalize: true,
   turbopack: {
     root: path.resolve(__dirname),
   },

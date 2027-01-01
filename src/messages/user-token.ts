@@ -217,6 +217,8 @@ export const coreUserTokenMessages = {
       "skill-bindings:manage": { label: "管理 Agent 技能关联", description: "关联、切换固定版本或解除自有 Agent 的技能包；可限定 Agent。" },
 
       "agents:read": { label: "读取 Agent", description: "通过需鉴权入口查看 Agent。" },
+      "shared-agents:run": { label: "调用共享的 Agent", description: "仅限与你共享的 Agent，撤销授权后不能新建运行。" },
+      "agent-collaborators:manage": { label: "管理协作者", description: "管理自己拥有的 Agent 的邀请和授权。" },
       "agents:run": { label: "调用 Agent", description: "创建 Agent Run，可限制到指定 Agent。" },
       "agents:create": { label: "接入新 Agent", description: "进入自动接入流程；让 Agent 自行注册还需要 Agent Token 签发权限。" },
       "runs:read": { label: "读取 Run", description: "查看自己的 Run、事件、消息和产物。" },
@@ -346,6 +348,8 @@ export const coreUserTokenMessages = {
       "skill-bindings:manage": { label: "Manage Agent skill bindings", description: "Bind, change a fixed version or detach packages on your Agents; can be scoped to an Agent." },
 
       "agents:read": { label: "Read Agents", description: "View Agents through authenticated entry points." },
+      "shared-agents:run": { label: "Run shared Agents", description: "Run Agents shared with you while the grant is active." },
+      "agent-collaborators:manage": { label: "Manage collaborators", description: "Manage invitations and grants for Agents you own." },
       "agents:run": { label: "Invoke Agents", description: "Create Agent Runs, optionally limited to selected Agents." },
       "agents:create": { label: "Connect new Agents", description: "Enter automated onboarding. Self-registration also requires an Agent Token." },
       "runs:read": { label: "Read Runs", description: "View your Runs, events, messages, and artifacts." },

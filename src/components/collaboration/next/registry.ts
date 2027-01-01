@@ -1,0 +1,77 @@
+export const prefix = "/api/v1/collaboration/next";
+export const parents: Record<string, string[]> = {
+  desk: [],
+  handover: ["desk"],
+  tracking: ["desk"],
+  regression: ["tracking"],
+  required_checks: ["regression"],
+  snapshots: ["desk"],
+  fresh_sessions: ["snapshots"],
+  proposal_files: ["fresh_sessions"],
+  annotations: ["desk"],
+  push: ["desk"],
+};
+
+function route(feature: string, method: "POST" | "PUT" | "PATCH", path: string, condition: string | null, first: 200 | 201,
+  finish: boolean, input: string[], result: string[]) {
+  return { feature, method, path, condition, first, finish, input, result };
+}
+
+const commands: Record<string, ReturnType<typeof route>> = {
+  "desk.snooze": route("desk", "POST", "/desk/actions/{action_ref}/snooze", "D", 200, false, ["until"], ["preference_version","until"]),
+  "desk.resume": route("desk", "POST", "/desk/actions/{action_ref}/resume", "D", 200, true, [], ["preference_version"]),
+  "desk.remind": route("desk", "POST", "/desk/actions/{action_ref}/remind", "D", 200, false, ["recipient_ref"], ["recorded"]),
+  "desk.read": route("desk", "POST", "/desk/notices/{notice_ref}/read", "N", 200, true, [], ["recorded"]),
+  "tracking.preview": route("tracking", "POST", "/items/{item_id}/check-previews", "J", 201, false, ["connection_ref","targets","rule_ref"], ["preview_ref","expires_at"]),
+  "tracking.create": route("tracking", "POST", "/items/{item_id}/check-groups", "J", 201, false, ["preview_ref"], ["group_id","revision"]),
+  "tracking.refresh": route("tracking", "POST", "/check-groups/{group_id}/refresh", "X", 200, true, [], ["queued"]),
+  "tracking.acknowledge": route("tracking", "POST", "/check-groups/{group_id}/acknowledge", "X", 200, false, ["remind_at","target_ref","observation_ref"], ["revision"]),
+  "tracking.end": route("tracking", "POST", "/check-groups/{group_id}/end", "X", 200, true, ["reason"], ["ended"]),
+  "regression.preview": route("regression", "POST", "/check-groups/{group_id}/execution-previews", "X", 201, false, ["manifest_ref","coordination","expected_seq"], ["preview_ref","expires_at"]),
+  "regression.start": route("regression", "POST", "/check-groups/{group_id}/regressions", "X", 201, false, ["manifest_ref","preview_ref","expected_seq"], ["run_ref","seq"]),
+  "regression.stop": route("regression", "POST", "/check-groups/{group_id}/runs/{run_ref}/stop", "E", 200, true, [], ["run_ref","stop_state"]),
+  "required.policy": route("required_checks", "POST", "/items/{item_id}/policy-previews", "J", 201, false, ["connection_ref","targets","rule_ref","provider_ref","disclosure_ref","publication","coordination"], ["preview_ref","expires_at"]),
+  "required.publish": route("required_checks", "POST", "/items/{item_id}/publish", "J", 200, false, ["preview_ref","publication","coordination"], ["item_id","revision","group_id"]),
+  "required.eligibility": route("required_checks", "POST", "/offers/{offer_id}/eligibility", "F", 201, false, ["connection_ref"], ["eligibility_ref","expires_at"]),
+  "required.take": route("required_checks", "POST", "/offers/{offer_id}/accept", "F", 200, false, ["eligibility_ref","acceptance"], ["item_id","term_id"]),
+  "required.bind": route("required_checks", "POST", "/check-groups/{group_id}/bind", "X", 200, false, ["connection_ref","eligibility_ref"], ["revision"]),
+  "required.recheck": route("required_checks", "POST", "/check-groups/{group_id}/eligibility", "X", 201, false, ["connection_ref"], ["eligibility_ref","expires_at"]),
+  "required.assembly": route("required_checks", "POST", "/items/{item_id}/assemblies", "J", 201, false, ["draft","proof_ref"], ["draft_id","revision"]),
+  "required.edit": route("required_checks", "PATCH", "/assemblies/{draft_id}", "A", 200, false, ["draft","proof_ref"], ["revision"]),
+  "required.consent": route("required_checks", "POST", "/assemblies/{draft_id}/request-consent", "A", 200, false, ["proof_ref"], ["revision"]),
+  "required.preview": route("required_checks", "POST", "/items/{item_id}/previews", "J", 201, true, ["draft","proof_ref"], ["preview_id","expires_at"]),
+  "required.submit": route("required_checks", "POST", "/items/{item_id}/deliveries", "J", 201, true, ["draft","proof_ref","preview_id","confirmation"], ["delivery_id","version","receipt_ref"]),
+  "required.decide": route("required_checks", "POST", "/items/{item_id}/reviews/{review_id}/decision", "J", 200, true, ["base","proof_ref","decision"], ["outcome","decision_ref"]),
+  "required.vote": route("required_checks", "POST", "/items/{item_id}/rounds/{round_id}/votes", "V", 200, true, ["base","proof_ref","decision"], ["recorded"]),
+  "snapshot.declare": route("snapshots", "POST", "/snapshot-sources/{source_ref}/declarations", "T", 201, false, ["source_version","statement_ref"], ["declaration_ref","revision","expires_at"]),
+  "snapshot.undeclare": route("snapshots", "POST", "/snapshot-declarations/{declaration_ref}/revoke", "T", 200, true, [], ["closed"]),
+  "snapshot.issue": route("snapshots", "POST", "/snapshot-invitations", null, 201, false, ["expires_at"], ["invitation_id"]),
+  "snapshot.apply": route("snapshots", "POST", "/snapshot-invitations/apply", null, 200, false, ["invitation_code"], ["application_ref"]),
+  "snapshot.withdraw": route("snapshots", "POST", "/snapshot-applications/{application_ref}/withdraw", "Y", 200, true, [], ["closed"]),
+  "snapshot.close": route("snapshots", "POST", "/snapshot-invitations/{invitation_id}/close", "Y", 200, true, [], ["closed"]),
+  "snapshot.preview": route("snapshots", "POST", "/snapshot-previews", null, 201, false, ["source_ref","source_version","selection","mask","application_ref","expires_at"], ["preview_ref","expires_at"]),
+  "snapshot.create": route("snapshots", "POST", "/snapshots", null, 201, false, ["preview_ref"], ["snapshot_id","revision"]),
+  "snapshot.revoke": route("snapshots", "POST", "/snapshots/{snapshot_id}/revoke", "Y", 200, true, [], ["closed"]),
+  "snapshot.dismiss": route("snapshots", "POST", "/snapshots/{snapshot_id}/dismiss", "Y", 200, true, [], ["dismissed"]),
+  "fresh.create": route("fresh_sessions", "POST", "/sessions/fresh", null, 201, false, ["agent_ref","isolation_ref"], ["session_id","revision"]),
+  "fresh.seal": route("fresh_sessions", "POST", "/sessions/{session_id}/seal-audience", "S", 200, false, ["audience_ref"], ["revision"]),
+  "fresh.preview": route("fresh_sessions", "POST", "/sessions/{session_id}/send-previews", "S", 201, false, ["message","origin_turn","proposal_ref"], ["preview_ref","expires_at"]),
+  "fresh.send": route("fresh_sessions", "POST", "/sessions/{session_id}/messages", "S", 201, false, ["message","origin_turn","proposal_ref","preview_ref"], ["turn_id","session_id"]),
+  "proposal.reserve": route("proposal_files", "POST", "/sessions/{session_id}/proposal-uploads", "S", 201, false, ["descriptor"], ["upload_id","expires_at"]),
+  "proposal.chunk": route("proposal_files", "PUT", "/proposal-uploads/{upload_id}/chunks/{index}", "C", 200, false, ["descriptor"], ["received"]),
+  "proposal.complete": route("proposal_files", "POST", "/proposal-uploads/{upload_id}/complete", "U", 200, false, ["digest"], ["file_ref"]),
+  "proposal.cancel": route("proposal_files", "POST", "/proposal-uploads/{upload_id}/cancel", "U", 200, true, [], ["closed"]),
+  "proposal.create": route("proposal_files", "POST", "/sessions/{session_id}/file-proposals", "S", 201, false, ["text","file_refs","audience_ref","purpose"], ["proposal_id","revision"]),
+  "proposal.withdraw": route("proposal_files", "POST", "/sessions/{session_id}/file-proposals/{proposal_id}/withdraw", "Q", 200, true, [], ["closed"]),
+  "proposal.decline": route("proposal_files", "POST", "/sessions/{session_id}/file-proposals/{proposal_id}/decline", "Q", 200, true, [], ["closed"]),
+  "proposal.preview": route("proposal_files", "POST", "/sessions/{session_id}/file-proposals/{proposal_id}/previews", "Q", 201, false, [], ["preview_ref","expires_at"]),
+  "proposal.adopt": route("proposal_files", "POST", "/sessions/{session_id}/file-proposals/{proposal_id}/adopt", "Q", 201, false, ["preview_ref"], ["turn_id","session_id"]),
+  "annotation.anchor": route("annotations", "POST", "/items/{item_id}/deliveries/{delivery_id}/comments/{comment_id}/anchor", "C", 201, false, ["selection","acting_ref"], ["anchor_id"]),
+  "annotation.place": route("annotations", "POST", "/items/{item_id}/deliveries/{delivery_id}/annotations/{anchor_id}", "C", 200, false, ["mapping_revision","selection","disposition","acting_ref"], ["mapping_revision"]),
+  "device.subscribe": route("push", "POST", "/devices", null, 201, false, ["subscription","consent_ref"], ["device_id","revision"]),
+  "device.disable": route("push", "POST", "/devices/{device_id}/disable", "Z", 200, true, [], ["disabled"]),
+};
+
+export function commandRule(kind: string) {
+  return Object.hasOwn(commands, kind) ? commands[kind] : undefined;
+}

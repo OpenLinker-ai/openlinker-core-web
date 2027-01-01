@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { signOut } from "next-auth/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { signOut } from "@/components/collaboration/next/devices/sign-out";
 import { Icon, type IconName } from "@/components/ui/icon";
 import type { Locale } from "@/lib/i18n";
 

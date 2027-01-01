@@ -15,6 +15,7 @@ import {
 } from "@/lib/i18n-labels";
 import { cn } from "@/lib/utils";
 import { readPlatformFeaturesInBrowser } from "@/lib/platform-features-client";
+import { sharingMessages } from "@/messages/agent-sharing";
 import { agentPresenceMessages } from "@/messages/agent-presence";
 
 type NotificationTone = "issue" | "recovered" | "waiting" | "notice";
@@ -205,7 +206,7 @@ export function InboxCenter({
   const checkNotificationsEnabled = async () => {
     if (!records) return true;
     const features = await readPlatformFeaturesInBrowser();
-    if (features.agentPresence) return true;
+    if (features.agentPresence || features.agentSharing) return true;
     router.refresh();
     return false;
   };
@@ -559,6 +560,23 @@ function recordToNotification(
     return { ...alertToNotification(alert, locale), ...shared };
   }
   const href = agentId ? `/hub/agents/${encodeURIComponent(agentId)}/onboarding` : "/hub";
+  const sharing = sharingMessages[locale];
+  if (record.kind === "collaboration_applied") {
+    return {
+      ...shared, title:name + " · " + sharing.applied, body:sharing.incoming,
+      href:agentId ? "/hub/agents/" + encodeURIComponent(agentId) + "/collaborators" : "/hub/agents",
+      icon:"bell", tone:"notice",
+    };
+  }
+  if (record.kind === "collaboration_confirmed" || record.kind === "collaboration_declined") {
+    return {
+      ...shared, title:name + " · " + (record.kind === "collaboration_confirmed" ? sharing.approved : sharing.rejected),
+      body:sharing.details, href:"/hub/shared", icon:"bell", tone:"notice",
+    };
+  }
+  if (record.kind === "agent_run_waiting" && payload.waiting_reason === "missing_feature") {
+    return { ...shared, title:copy.waitingTitle(name),body:sharing.upgrade,href,icon:"bell",tone:"notice" };
+  }
   if (record.kind === "agent_run_waiting") {
     const count = Math.max(1, record.occurrence_count ?? 1);
     return {

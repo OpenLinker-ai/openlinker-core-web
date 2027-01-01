@@ -2,6 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
+
+import { CollaborationLinks } from "@/components/collaboration/navigation";
+import { automationMessages } from "@/messages/collaboration-automation";
+import { collaborationMessages } from "@/messages/collaboration";
+import { workbenchMessages } from "@/messages/collaboration-next";
+import { sharingMessages } from "@/messages/agent-sharing";
 
 import { Icon, type IconName } from "@/components/ui/icon";
 import type { Locale } from "@/lib/i18n";
@@ -63,6 +70,11 @@ const ITEMS: ReadonlyArray<WorkspaceItem> = [
 
 export function MyWorkspaceSwitcher({ className, locale = "zh" }: { className?: string; locale?: Locale }) {
   const pathname = usePathname() || "/";
+  const [expanded,setExpanded] = useState(false);
+  const activeLabel = pathname === "/hub/shared" ? sharingMessages[locale].shared
+    : pathname === "/my/workbench" ? workbenchMessages[locale].title
+    : pathname === "/my/agent-requests" ? automationMessages[locale].interactions
+    : pathname === "/my/collaboration" || pathname.startsWith("/my/collaboration/") ? collaborationMessages[locale].title : null;
   const activeItem = ITEMS.find((item) => item.match(pathname)) ?? ITEMS[0];
 
   return (
@@ -73,7 +85,7 @@ export function MyWorkspaceSwitcher({ className, locale = "zh" }: { className?: 
       )}
       aria-label={locale === "zh" ? "我的工作台导航" : "Workspace navigation"}
     >
-      <details>
+      <details onToggle={e => setExpanded(e.currentTarget.open)}>
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 marker:hidden [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-center gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[color:var(--ol-mint)] text-[color:var(--ol-primary-dark)]">
@@ -82,7 +94,7 @@ export function MyWorkspaceSwitcher({ className, locale = "zh" }: { className?: 
             <span className="min-w-0">
               <span className="ol-kicker block">{locale === "zh" ? "我的工作台" : "My workspace"}</span>
               <strong className="mt-0.5 block truncate text-[14px] font-black text-[color:var(--ol-ink)]">
-                {locale === "zh" ? "当前：" : "Current: "}{activeItem.label[locale]}
+                {locale === "zh" ? "当前：" : "Current: "}{activeLabel ?? activeItem.label[locale]}
               </strong>
             </span>
           </span>
@@ -96,7 +108,7 @@ export function MyWorkspaceSwitcher({ className, locale = "zh" }: { className?: 
           aria-label={locale === "zh" ? "我的工作台快捷入口" : "Workspace shortcuts"}
         >
           {ITEMS.map((item) => {
-            const active = item.match(pathname);
+            const active = !activeLabel && item.match(pathname);
             return (
               <Link
                 key={item.href}
@@ -130,6 +142,7 @@ export function MyWorkspaceSwitcher({ className, locale = "zh" }: { className?: 
               </Link>
             );
           })}
+          {expanded && <CollaborationLinks locale={locale} compact/>}
         </nav>
       </details>
     </section>

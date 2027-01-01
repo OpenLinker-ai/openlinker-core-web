@@ -1,7 +1,10 @@
 "use client";
 
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { useEffect, useRef } from "react";
+
+import { authHref } from "@/components/auth/callback-url";
+import { signOut } from "@/components/collaboration/next/devices/sign-out";
 
 export function SessionExpiryGuard() {
   const { data: session, status } = useSession();
@@ -11,7 +14,7 @@ export function SessionExpiryGuard() {
     if (status !== "authenticated" || signingOut.current) return;
     if (!session?.jwt || session.authError || jwtExpired(session.jwt)) {
       signingOut.current = true;
-      void signOut({ callbackUrl: loginCallbackURL() });
+      void signOut({ callbackUrl: loginCallbackURL() }, session?.jwt);
     }
   }, [session?.authError, session?.jwt, status]);
 
@@ -23,10 +26,9 @@ function loginCallbackURL(): string {
   const { pathname, search } = window.location;
   if (pathname === "/login" || pathname === "/register") {
     const callbackUrl = new URLSearchParams(search).get("callbackUrl");
-    return callbackUrl ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/login";
+    return authHref("/login", callbackUrl ?? "/");
   }
-  const current = `${pathname}${search}`;
-  return `/login?callbackUrl=${encodeURIComponent(current || "/")}`;
+  return authHref("/login", `${pathname}${search}`);
 }
 
 function jwtExpired(jwt: string): boolean {

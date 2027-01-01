@@ -5,12 +5,13 @@ import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { authHref, safeAuthCallback } from "@/components/auth/callback-url";
+import { idPattern, loginInfo } from "@/components/collaboration/next/devices/identity";
 import {
   Form,
   FormControl,
@@ -18,7 +19,7 @@ import {
   FormItem,
   FormMessage,
 } from "@/components/ui/form";
-import { ApiError, apiFetch } from "@/lib/api";
+import { API_BASE_URL, ApiError, apiFetch } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 
 function registerSchema(locale: Locale) {
@@ -65,8 +66,35 @@ type RegisterResponse = {
   user_id: string;
   email: string;
   display_name: string;
-  jwt: string;
+  jwt?: string;
 };
+
+async function signInAfterRegistration(account: RegisterResponse, values: RegisterValues) {
+  if (account.jwt !== undefined) {
+    const login = loginInfo(account.jwt);
+    if (login === undefined) return false;
+    if (login) {
+      if (login.login_site !== window.location.origin) return false;
+      const response = await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${account.jwt}`, "Content-Type": "application/json" },
+        body: "{}",
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        signal: AbortSignal.timeout(3500),
+      });
+      if (response.status !== 204) return false;
+    }
+  }
+  const result = await signIn("credentials", {
+    email: values.email,
+    password: values.password,
+    redirect: false,
+  });
+  return !!result && !result.error && result.ok !== false;
+}
 
 export function RegisterForm({ locale = "zh" }: { locale?: Locale }) {
   const router = useRouter();
@@ -76,6 +104,7 @@ export function RegisterForm({ locale = "zh" }: { locale?: Locale }) {
     searchParams.get("callbackUrl") || searchParams.get("from"),
   );
   const [submitting, setSubmitting] = useState(false);
+  const pending = useRef(false);
   const copy =
     locale === "zh"
       ? {
@@ -124,23 +153,27 @@ export function RegisterForm({ locale = "zh" }: { locale?: Locale }) {
   });
 
   const onSubmit = async (values: RegisterValues) => {
+    if (pending.current) return;
+    pending.current = true;
     setSubmitting(true);
     try {
-      await apiFetch<RegisterResponse>("/api/v1/auth/register", {
+      const account = await apiFetch<RegisterResponse>("/api/v1/auth/register", {
         method: "POST",
+        redirect: "error",
+        cache: "no-store",
         body: {
           email: values.email,
           display_name: values.display_name,
           password: values.password,
+          register_only: true,
         },
       });
 
-      const res = await signIn("credentials", {
-        email: values.email,
-        password: values.password,
-        redirect: false,
-      });
-      if (!res || res.error) {
+      if (!account || !idPattern.test(account.user_id) || account.email?.toLowerCase() !== values.email.toLowerCase()) {
+        toast.error(copy.failed);
+        return;
+      }
+      if (!(await signInAfterRegistration(account, values).catch(() => false))) {
         toast.success(copy.signinFailed);
         router.push(authHref("/login", callbackUrl, { reauth }));
         router.refresh();
@@ -157,13 +190,14 @@ export function RegisterForm({ locale = "zh" }: { locale?: Locale }) {
         toast.error(copy.failed);
       }
     } finally {
+      pending.current = false;
       setSubmitting(false);
     }
   };
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={event => void form.handleSubmit(onSubmit)(event)} className="space-y-4">
         <FormField
           control={form.control}
           name="email"

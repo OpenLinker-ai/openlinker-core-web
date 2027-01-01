@@ -3,7 +3,7 @@ export const CORE_PERMISSION_GROUPS = [
  { id: "skillBinding", permissions: ["skill-bindings:read", "skill-bindings:manage"] },
   {
     id: "agent",
-    permissions: ["agents:read", "agents:run", "agents:create"],
+    permissions: ["agents:read", "agents:run", "agents:create", "shared-agents:run", "agent-collaborators:manage"],
   },
   {
     id: "run",
@@ -45,6 +45,8 @@ export const CORE_RESOURCE_TYPE: Record<CorePermission, string> = {
  "skill-bindings:manage": "agent",
   "agents:read": "agent",
   "agents:run": "agent",
+  "shared-agents:run": "agent",
+  "agent-collaborators:manage": "agent",
   "agents:create": "agent",
   "runs:read": "run",
   "runs:cancel": "run",
@@ -62,6 +64,8 @@ export const CORE_RESOURCE_TYPE: Record<CorePermission, string> = {
 export const AGENT_SCOPED_PERMISSIONS = new Set<CorePermission>([
  "skill-bindings:read", "skill-bindings:manage",
   "agents:run",
+  "shared-agents:run",
+  "agent-collaborators:manage",
   "agent-tokens:read",
   "agent-tokens:issue",
   "agent-tokens:revoke",

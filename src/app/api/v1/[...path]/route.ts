@@ -1,4 +1,6 @@
 import { getApiBaseUrlForRequest } from "@/lib/api-root";
+import { isPrivateRoute, privateApiSearch } from "@/lib/collaboration/private-route";
+import { privateProxyResponse, proxyHeaders } from "@/lib/collaboration/proxy-headers";
 import {
   BodyTooLargeError,
   bytesToBodyInit,
@@ -7,8 +9,10 @@ import {
   payloadTooLargeResponse,
   requestBodyLimit,
   requestBodyWithLimit,
+  responseBodyLimit,
   responseBodyWithLimit,
   upstreamResponseTooLargeResponse,
+  workSessionFile,
 } from "@/lib/proxy-body-limit";
 import {
   upstreamUnavailableHeadResponse,
@@ -17,69 +21,43 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const HOP_BY_HOP_HEADERS = new Set([
-  "accept-encoding",
-  "connection",
-  "content-encoding",
-  "content-length",
-  "host",
-  "keep-alive",
-  "proxy-authenticate",
-  "proxy-authorization",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
-]);
-
 function upstreamURL(request: Request): string {
   const source = new URL(request.url);
   const path = source.pathname.replace(/^\/api\/v1\/?/, "");
   const suffix = path ? `/api/v1/${path}` : "/api/v1";
-  return `${getApiBaseUrlForRequest(request)}${suffix}${source.search}`;
-}
-
-function requestHeaders(request: Request): Headers {
-  const headers = new Headers();
-  request.headers.forEach((value, key) => {
-    const normalized = key.toLowerCase();
-    if (HOP_BY_HOP_HEADERS.has(normalized) || normalized === "cookie") return;
-    headers.set(key, value);
-  });
-  return headers;
-}
-
-function responseHeaders(upstream: Response): Headers {
-  const headers = new Headers();
-  upstream.headers.forEach((value, key) => {
-    const normalized = key.toLowerCase();
-    if (HOP_BY_HOP_HEADERS.has(normalized)) return;
-    headers.set(key, value);
-  });
-  if (!headers.has("cache-control")) headers.set("cache-control", "no-store");
-  return headers;
+  return `${getApiBaseUrlForRequest(request)}${suffix}${privateApiSearch(source, request)}`;
 }
 
 async function proxy(request: Request): Promise<Response> {
+  const path = new URL(request.url).pathname;
+  const response = await forward(request, path);
+  return privateProxyResponse(path, response);
+}
+
+async function forward(request: Request, path: string): Promise<Response> {
   const method = request.method.toUpperCase();
   const hasBody = method !== "GET" && method !== "HEAD";
-  const path = new URL(request.url).pathname;
+  const errorPath = isPrivateRoute(path) ? "/api/v1/:private" : path;
   const bodyLimit = requestBodyLimit(method, path);
   let body: Uint8Array | undefined;
   try {
     body = hasBody ? await requestBodyWithLimit(request, bodyLimit) : undefined;
   } catch (error) {
     if (error instanceof BodyTooLargeError) {
-      return payloadTooLargeResponse(path, bodyLimit);
+      return payloadTooLargeResponse(errorPath, bodyLimit);
+    }
+    if (isPrivateRoute(path)) {
+      return Response.json({ error: { code: "INVALID_REQUEST_BODY" } }, { status: 400 });
     }
     throw error;
   }
 
+  const { headers, responseHeaders } = proxyHeaders(request, body);
   let upstream: Response;
   try {
     upstream = await fetch(upstreamURL(request), {
       method,
-      headers: requestHeaders(request),
+      headers,
       body: bytesToBodyInit(body),
       cache: "no-store",
       redirect: "manual",
@@ -91,13 +69,19 @@ async function proxy(request: Request): Promise<Response> {
     if (method === "HEAD") {
       return upstreamUnavailableHeadResponse();
     }
-    return upstreamUnavailableResponse(path);
+    return upstreamUnavailableResponse(errorPath);
+  }
+
+  if (method === "GET" && path.startsWith("/api/v1/collaboration/sessions/")) {
+    const response = workSessionFile(path, upstream, responseHeaders(upstream));
+    if (response) return response;
   }
 
   // Event streams are passed through as they arrive: buffering would hold
   // every snapshot until the run ends.
   if (
     method === "GET" &&
+    !isPrivateRoute(path) &&
     upstream.ok &&
     upstream.body &&
     (upstream.headers.get("content-type") ?? "").toLowerCase().startsWith("text/event-stream")
@@ -120,13 +104,14 @@ async function proxy(request: Request): Promise<Response> {
   const emptyBody =
     method === "HEAD" || upstream.status === 204 || upstream.status === 304;
   let responseBody: Uint8Array | null;
+  const limit = responseBodyLimit(method, path);
   try {
-    responseBody = await responseBodyWithLimit(upstream, emptyBody);
+    responseBody = await responseBodyWithLimit(upstream, emptyBody, limit);
   } catch (error) {
     if (error instanceof BodyTooLargeError) {
-      return upstreamResponseTooLargeResponse(path);
+      return upstreamResponseTooLargeResponse(errorPath, limit);
     }
-    throw error;
+    return upstreamUnavailableResponse(errorPath);
   }
 
   return new Response(bytesToNullableBodyInit(responseBody), {

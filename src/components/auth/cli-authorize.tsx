@@ -13,6 +13,8 @@ type LoginRequest = {
   token_lifetime_days: number;
   redirect_uri: string;
   instance_url: string;
+  collaboration_grants?: Array<{ id: string; agent_id: string; name: string; version: number; role: "caller" | "manager" }>;
+  collaboration_digest?: string;
 };
 
 export function validateCLICallback(raw: string, expected: string): string {
@@ -54,6 +56,13 @@ export function CLIAuthorize({ initialCode, account, locale }: {
       const result = await fetch<LoginRequest>("/api/v1/cli-auth/request", {
         method: "POST", body: { user_code: code },
       });
+      if (result.collaboration_grants !== undefined) {
+        const grants = result.collaboration_grants;
+        if (!Array.isArray(grants) || (grants.length && !result.collaboration_digest)
+          || grants.some(g => !g.id || !g.agent_id || !g.name || !["caller", "manager"].includes(g.role)
+            || !Number.isSafeInteger(g.version) || g.version <= 0)
+          || new Set(grants.map(g => g.id)).size !== grants.length) throw new Error("invalid_grants");
+      }
       setRequest(result);
     } catch { setError(copy.requestFailed); }
     finally { setBusy(false); }
@@ -64,15 +73,24 @@ export function CLIAuthorize({ initialCode, account, locale }: {
     setBusy(true); setError("");
     try {
       const result = await fetch<{ status: string; redirect_uri: string }>("/api/v1/cli-auth/decision", {
-        method: "POST", body: { user_code: request.user_code, approve },
+        method: "POST", body: {
+          user_code: request.user_code, approve,
+          ...(approve && request.collaboration_grants?.length ? { collaboration_digest: request.collaboration_digest } : {}),
+        },
       });
       setDone(approve ? copy.approved : copy.denied);
       if (result.redirect_uri) {
         window.location.assign(validateCLICallback(result.redirect_uri, request.redirect_uri));
       }
     } catch (failure) {
-      setError(failure && typeof failure === "object" && "code" in failure && failure.code === "TOKEN_QUOTA_EXCEEDED"
-        ? copy.quotaExceeded : copy.decisionFailed);
+      const code = failure && typeof failure === "object" && "code" in failure ? failure.code : null;
+      if (code === "COLLABORATION_CHANGED") {
+        setRequest(null);
+        setConfirmed(false);
+        setError(copy.grantsChanged);
+      } else {
+        setError(code === "TOKEN_QUOTA_EXCEEDED" ? copy.quotaExceeded : copy.decisionFailed);
+      }
     }
     finally { setBusy(false); }
   }
@@ -97,6 +115,15 @@ export function CLIAuthorize({ initialCode, account, locale }: {
       <ul className="list-disc space-y-2 pl-6">
         {request.scopes.map((scope) => <li key={scope}>{copy.scopes[scope as keyof typeof copy.scopes] ?? scope}</li>)}
       </ul>
+      {request.collaboration_grants?.length ? <section className="grid gap-2 rounded-xl border p-3">
+        <h2 className="font-bold">{copy.grants}</h2>
+        <ul className="grid gap-2">
+          {request.collaboration_grants.map(grant => <li key={grant.id} className="break-words text-sm">
+            <strong>{grant.name}</strong> · {copy[grant.role]} · {copy.version} {grant.version}
+            <code className="block text-xs">{grant.agent_id} · {grant.id}</code>
+          </li>)}
+        </ul>
+      </section> : null}
       <p className="text-sm">{copy.scopeBoundary}</p>
       <p className="text-sm">{copy.duration.replace("{days}", String(request.token_lifetime_days))}</p>
       <label className="flex items-start gap-3">

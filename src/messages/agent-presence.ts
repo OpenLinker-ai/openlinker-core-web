@@ -6,6 +6,7 @@ export const agentPresenceMessages = {
     },
     runWaiting: {
       host_lock: "正在等待本机上的另一个任务结束",
+      missing_feature: "正在等待支持协作调用的 Worker，请联系所有者升级到支持 collab_callers.v1 的版本。",
       offline: "正在等待 Agent 上线",
       full: "Agent 已满，正在等待空位",
       draining: "Agent 暂停接单，正在等待恢复",
@@ -56,6 +57,7 @@ export const agentPresenceMessages = {
     },
     runWaiting: {
       host_lock: "Waiting for another task on this machine to finish",
+      missing_feature: "Waiting for a compatible Worker. Ask the owner to upgrade to a version with collab_callers.v1.",
       offline: "Waiting for the Agent to come online",
       full: "The Agent is full. Waiting for a free slot",
       draining: "The Agent has paused new work. Waiting for it to resume",

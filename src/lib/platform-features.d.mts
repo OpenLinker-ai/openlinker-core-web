@@ -1,5 +1,8 @@
 export type PlatformFeatures = {
   readonly agentPresence: boolean;
+  readonly agentSharing?: "on" | "drain";
+  readonly agentInteractions?: "on" | "finishing";
+  readonly workItems?: "on" | "drain";
 };
 
 export const PLATFORM_DISCOVERY_PATH: string;

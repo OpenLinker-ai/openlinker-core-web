@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
+import { RunRequests } from "@/components/collaboration/requests";
 import { Topbar } from "@/components/layout/topbar";
 import { MyWorkspaceSwitcher } from "@/components/my/workspace-switcher";
 import {
@@ -71,7 +72,9 @@ export default async function RunDetailAliasPage({
             artifacts={artifacts}
             messages={messages}
             presenceEnabled={features.agentPresence}
+            sharingEnabled={Boolean(features.agentSharing)}
           />
+          {features.agentInteractions && <RunRequests locale={locale} runId={run.run_id}/>}
         </div>
       </main>
     </>
