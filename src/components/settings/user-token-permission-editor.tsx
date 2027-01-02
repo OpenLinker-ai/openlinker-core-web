@@ -1,5 +1,6 @@
 "use client";
 
+import { useSharedAgents } from "@/components/collaboration/navigation";
 import type { Locale } from "@/lib/i18n";
 import { coreUserTokenMessages } from "@/messages/user-token";
 
@@ -28,6 +29,7 @@ export function UserTokenPermissionEditor({
   allowedPermissions,
   allowedAgentIds,
 }: Props) {
+  const shared = useSharedAgents();
   const copy = coreUserTokenMessages[locale];
 
   const togglePermission = (permission: CorePermission) => {
@@ -97,9 +99,11 @@ export function UserTokenPermissionEditor({
               };
               const fixedResources = selection.fixedResourceGrants[permission] ?? [];
               const constrainedIDs = allowedAgentIds?.[permission];
+              if (!selected && !shared.enabled && (permission === "shared-agents:run" || permission === "agent-collaborators:manage")) return null;
+              const choices: AgentOption[] = permission === "shared-agents:run" ? shared.agents : agentOptions;
               const visibleAgents = constrainedIDs
-                ? agentOptions.filter((agent) => constrainedIDs.has(agent.id))
-                : agentOptions;
+                ? choices.filter((agent) => constrainedIDs.has(agent.id))
+                : choices;
               return (
                 <div key={permission} className="rounded-lg bg-[color:var(--ol-soft)] p-3">
                   <label className="flex cursor-pointer items-start gap-2.5">
@@ -143,7 +147,7 @@ export function UserTokenPermissionEditor({
                             disabled={Boolean(constrainedIDs)}
                             onChange={() => updateAgentMode(permission, "all")}
                           />
-                          {permission === "agents:run" ? copy.allCallableAgents : copy.allOwnedAgents}
+                          {(permission === "agents:run" || permission === "shared-agents:run") ? copy.allCallableAgents : copy.allOwnedAgents}
                         </label>
                         <label className="flex items-center gap-1.5">
                           <input

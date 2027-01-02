@@ -54,6 +54,18 @@ User Token 管理属于 Core 的正式契约。Core 负责本地签发与验证�
 Core Web 当前只提供邮箱密码注册和登录。仅在 Core 配置 Google / GitHub provider，
 不会让本前端自动出现 Hosted 风格的快捷登录按钮。
 
+### 自托管注册
+
+Core Web 向 `POST /api/v1/auth/register` 提交 `register_only: true`。注册成功返回
+HTTP 201 和 `user_id`、`email`、`display_name`。随后用密码登录时才创建网页登录实例。
+若注册响应丢失，可用刚才的邮箱和密码直接登录。重复注册返回 HTTP 409。
+
+建议同步升级 Core 和 Core Web。直接调用注册接口时，省略 `register_only` 或设为
+`false` 仍会收到 JWT。旧表单丢弃该 JWT 再次登录，可能多留一个登录实例。若旧版
+Core 返回的 JWT 绑定了网页登录实例，新表单只向 `POST /api/v1/auth/logout` 撤销
+本次登录，收到 HTTP 204 才会继续自动登录。若旧版 Core 的注册响应完全丢失，
+表单无法撤销该实例，请在登录后核对活动登录。
+
 ## 开源架构图
 
 Core Web 是面向 Core-owned API 的自托管 UI。Hosted 执行桥位于本仓库之外，通过受保护的

@@ -14,8 +14,10 @@
  * Server Component 不要用此 hook，请用 `apiFetchAuthed`。
  */
 
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { useCallback } from "react";
+import { authHref } from "@/components/auth/callback-url";
+import { signOut } from "@/components/collaboration/next/devices/sign-out";
 import { apiFetch, UnauthorizedError, type FetchOptions } from "@/lib/api";
 
 type UseApiFetchOptions = Omit<FetchOptions, "token"> & {
@@ -39,9 +41,7 @@ export function useApi() {
           typeof window !== "undefined"
         ) {
           const current = `${window.location.pathname}${window.location.search}`;
-          void signOut({
-            callbackUrl: `/login?callbackUrl=${encodeURIComponent(current || "/")}`,
-          });
+          void signOut({ callbackUrl: authHref("/login", current || "/") }, token);
         }
         throw error;
       });

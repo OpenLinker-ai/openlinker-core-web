@@ -89,6 +89,22 @@ The bundled Core Web authentication UI currently exposes email/password
 registration and sign-in. Configuring a Google or GitHub provider in Core does
 not add hosted-style quick-login buttons to this frontend.
 
+### Self-hosted registration
+
+Core Web sends `register_only: true` to `POST /api/v1/auth/register`. A successful
+request returns HTTP 201 with `user_id`, `email` and `display_name`. Only the
+following password sign-in opens a web session. If the registration response
+is lost, sign in with the registered email and password. A duplicate registration
+returns HTTP 409.
+
+Upgrade Core and Core Web together. Omitting `register_only` or setting it to
+`false` preserves the JWT response for direct API callers. Older forms that
+ignore this JWT and sign in again can leave an extra session. When an older
+Core returns a session-bound JWT, this form first revokes that session through
+`POST /api/v1/auth/logout`. Automatic sign-in requires HTTP 204 from that
+request. If the entire response from an older Core is lost, the form cannot
+revoke the missing session. Review active logins after signing in.
+
 ## Open-source Architecture
 
 Core Web is a self-hosted UI over Core-owned APIs. A Hosted execution bridge
@@ -225,6 +241,27 @@ Browser requests should usually call this frontend origin. The catch-all route
 under `src/app/api/v1/[...path]/route.ts` forwards Core API traffic to
 `CORE_API_URL` or `API_URL`. This keeps browser configuration simple and lets
 server components call Core without exposing private deployment details.
+
+## Collaboration
+
+The signed-in workspace links to `/my/collaboration` when Core grants access.
+Open `/my/collaboration-access` from Settings to end a specific role even when
+the main workspace is unavailable. Shared Agents at `/hub/shared` and private
+Agent requests at `/my/agent-requests` use their own feature switches. Owners
+manage invitations and approval policies from the selected Agent’s settings.
+
+Run `npm run test:collaboration` for the client, React DOM and Next.js route
+checks. For the live flow, set `TEST_CORE_PORT` to a disposable local Core
+with collaboration enabled, user registration open and a separate database.
+
+```bash
+OL_COLLABORATION_WEB_TEST_ORIGIN="http://127.0.0.1:${TEST_CORE_PORT:?}" npm run test:collaboration-live
+```
+
+The live flow creates four synthetic accounts, work items, and a private Agent
+when sharing is enabled. It leaves records in the test database. It uses real
+Core credentials in memory and drives React in JSDOM through the Next.js
+handlers. It does not launch a browser or exercise external sign-in providers.
 
 ## Development Notes
 

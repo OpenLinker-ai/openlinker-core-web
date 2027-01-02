@@ -8,7 +8,15 @@ function isRecord(value) {
 
 export function platformFeaturesFromDiscovery(document) {
   const features = isRecord(document) && isRecord(document.features) ? document.features : null;
-  return { agentPresence: features !== null && features.agent_presence === true };
+  const sharing = features?.agent_sharing;
+  const work = features?.work_items;
+  const interactions = isRecord(features?.work_extensions_v1) ? features.work_extensions_v1.interactions : null;
+  return {
+    agentPresence: features !== null && features.agent_presence === true,
+    ...(sharing === "on" || sharing === "drain" ? { agentSharing: sharing } : {}),
+    ...(interactions === "on" || interactions === "finishing" ? { agentInteractions: interactions } : {}),
+    ...(work === "on" || work === "drain" ? { workItems: work } : {}),
+  };
 }
 
 export function createPlatformFeaturesReader({
@@ -26,7 +34,7 @@ export function createPlatformFeaturesReader({
         .then(
           (document) => {
             const features = platformFeaturesFromDiscovery(document);
-            negativeCacheExpiresAt = features.agentPresence ? 0 : now() + negativeTtlMs;
+            negativeCacheExpiresAt = features.agentPresence || features.agentSharing || features.workItems || features.agentInteractions ? 0 : now() + negativeTtlMs;
             return features;
           },
           () => {

@@ -1,3 +1,5 @@
+import { privacyPathname } from "../../lib/collaboration/route-path.mjs";
+
 /**
  * 登录/注册/找回密码共用的站内回跳地址校验。
  *
@@ -24,7 +26,14 @@ export function safeAuthCallback(raw: string | null | undefined): string {
   // Do not return to authentication pages or endpoints (including normalized aliases).
   try {
     const url = new URL(normalized, "https://openlinker.invalid");
-    if (url.origin !== "https://openlinker.invalid" || isAuthPath(decodeURIComponent(url.pathname))) return "/";
+    const path = privacyPathname(decodeURIComponent(url.pathname)).replace(/\/+$/, "");
+    if (url.origin !== "https://openlinker.invalid" || isAuthPath(path)) return "/";
+    if (path === "/invite" || path === "/collaboration/join") return path;
+    if (path === "/api/v1" || path.startsWith("/api/v1/")) return "/";
+    const section = path.match(/^\/my\/(?:workbench|delegations|agent-requests|collaboration|collaboration-access)(?=\/|$)/);
+    if (section) return section[0];
+    if (path === "/hub/shared") return path;
+    if (/^\/hub\/agents\/[^/]+\/collaborators$/.test(path)) return "/hub/agents";
   } catch {
     return "/";
   }

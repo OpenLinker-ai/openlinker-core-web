@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { CollaborationLinks } from "@/components/collaboration/navigation";
 import { Topbar } from "@/components/layout/topbar";
 import { MyWorkspaceSwitcher } from "@/components/my/workspace-switcher";
 import { apiFetchAuthedWithFallback } from "@/lib/api";
@@ -164,6 +165,7 @@ export default async function MyPage() {
           </div>
         </div>
 
+        <CollaborationLinks locale={locale}/>
         <MyWorkspaceSwitcher locale={locale} className="mt-6" />
 
         <section className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">

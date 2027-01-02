@@ -265,18 +265,20 @@ export function RunDetail({
   artifacts = [],
   messages = [],
   presenceEnabled = false,
+  sharingEnabled = false,
 }: {
   locale: Locale;
   run: RunDetailData | null;
   artifacts?: RunArtifactData[];
   messages?: RunMessageData[];
   presenceEnabled?: boolean;
+  sharingEnabled?: boolean;
 }) {
   const copy = runDetailMessages[locale];
   const [copied, setCopied] = useState(false);
   const [eventWaitPhase, setEventWaitPhase] = useState<RunEventWaitPhase>("queued");
   const liveState = useMemo(
-    () => run && (run.dispatch_state === "executing" || presenceEnabled || eventWaitPhase === "host_lock")
+    () => run && (run.dispatch_state === "executing" || presenceEnabled || sharingEnabled || eventWaitPhase === "host_lock")
       ? {
           dispatch_state: run.dispatch_state,
           cancel_state: run.cancel_state ?? undefined,
@@ -284,7 +286,7 @@ export function RunDetail({
           active_attempt_id: run.active_attempt_id ?? undefined,
         }
       : undefined,
-    [eventWaitPhase, presenceEnabled, run],
+    [eventWaitPhase, presenceEnabled, sharingEnabled, run],
   );
   if (!run) {
     return (
@@ -303,6 +305,7 @@ export function RunDetail({
   const chip = statusChip(view.status, locale);
   const waitNotice = runWaitNotice({
     enabled: presenceEnabled,
+    sharingEnabled,
     waitingReason: view.waitingReason,
     dispatchState: view.dispatchState,
     status: view.status,

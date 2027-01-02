@@ -7,6 +7,7 @@ import { getLocale } from "@/lib/i18n-server";
 import { publicIndexingEnabled } from "@/lib/public-discovery.mjs";
 import { Providers } from "./providers";
 import "./globals.css";
+import "@/components/collaboration/work.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();

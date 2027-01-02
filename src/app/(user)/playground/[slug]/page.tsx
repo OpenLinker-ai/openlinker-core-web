@@ -31,8 +31,11 @@ import {
 } from "@/lib/i18n-labels";
 import { getLocale } from "@/lib/i18n-server";
 import { getPlatformFeatures } from "@/lib/platform-features-server";
+import { sharedPlaygroundAgent } from "@/lib/collaboration/shared-agent";
+import { sharingMessages } from "@/messages/agent-sharing";
 
 interface AgentDetail {
+  shared?: boolean;
   id: string;
   slug: string;
   name: string;
@@ -117,14 +120,15 @@ export default async function PlaygroundPage({
           back: "Back",
         };
 
+  const featuresPromise = getPlatformFeatures();
   const [agent, features] = await Promise.all([
-    fetchPlaygroundAgent(slug, session.jwt),
-    getPlatformFeatures(),
+    fetchPlaygroundAgent(slug, featuresPromise, session.jwt),
+    featuresPromise,
   ]);
   const isPrivateOwnerAgent = agent.visibility === "private";
-  const collectionHref = skillTrial ? `/hub/skills/${encodeURIComponent(skillTrial.package_id)}/associate?${new URLSearchParams({ version: skillTrial.version_id })}` : isPrivateOwnerAgent ? "/hub/agents" : "/registry";
-  const collectionLabel = skillTrial ? resourceJourneyMessages[locale].associate : isPrivateOwnerAgent ? copy.myAgent : copy.market;
-  const callable = resourceAgentCallable(agent);
+  const collectionHref = agent.shared ? "/hub/shared" : skillTrial ? `/hub/skills/${encodeURIComponent(skillTrial.package_id)}/associate?${new URLSearchParams({ version: skillTrial.version_id })}` : isPrivateOwnerAgent ? "/hub/agents" : "/registry";
+  const collectionLabel = agent.shared ? sharingMessages[locale].shared : skillTrial ? resourceJourneyMessages[locale].associate : isPrivateOwnerAgent ? copy.myAgent : copy.market;
+  const callable = resourceAgentCallable(agent) && !(agent.shared && hasSkillContext);
   const availabilityStatus = agent.availability?.status ?? "unknown";
   const availabilityLabel = availabilityStatusLabel(
     availabilityStatus,
@@ -206,6 +210,7 @@ export default async function PlaygroundPage({
         {/* 这一层才是 main 这个 grid 的子项：没有 min-w-0，里面的内容就能把整列撑宽。 */}
         <div className="min-h-0 min-w-0">
           {invalidAutorunPrefill && <p role="alert" className="mb-3 break-words text-sm text-[color:var(--ol-amber)]">{resourceJourneyMessages[locale].reviewPrefill}</p>}
+          {agent.shared && agent.connection_state === "missing_feature" && <p role="status" className="mb-3 text-sm">{sharingMessages[locale].missing_feature}</p>}
           <PlaygroundRunner
             key={`${session.user?.id ?? ""}:${agent.id}:${example ?? ""}:${prefill ?? ""}:${replay ?? ""}:${JSON.stringify(skillTrial)}`}
             userId={session.user?.id}
@@ -215,8 +220,8 @@ export default async function PlaygroundPage({
             selectedExample={selectedExample?.input_json}
             examples={agent.examples ?? []}
             inputSchema={agent.capability?.input_schema}
-            autorun={autorun === "1" && !hasSkillContext && !invalidAutorunPrefill}
-            skillTrial={skillTrial}
+            autorun={!agent.shared && autorun === "1" && !hasSkillContext && !invalidAutorunPrefill}
+            skillTrial={agent.shared ? undefined : skillTrial}
             presenceEnabled={features.agentPresence}
             locale={locale}
           />
@@ -236,7 +241,7 @@ export async function generateMetadata({
   return { title: `${locale === "zh" ? "试用台" : "Playground"} · ${slug}` };
 }
 
-async function fetchPlaygroundAgent(slug: string, token?: string): Promise<AgentDetail> {
+async function fetchPlaygroundAgent(slug: string, features: ReturnType<typeof getPlatformFeatures>, token?: string): Promise<AgentDetail> {
   const encodedSlug = encodeURIComponent(slug);
   try {
     return await apiFetch<AgentDetail>(`/api/v1/agents/${encodedSlug}`);
@@ -253,7 +258,11 @@ async function fetchPlaygroundAgent(slug: string, token?: string): Promise<Agent
       { token },
     );
   } catch (e) {
-    if (e instanceof ApiError && e.status === 404) notFound();
-    throw e;
+    if (!(e instanceof ApiError && e.status === 404 && token)) throw e;
   }
+
+  if (!(await features).agentSharing) notFound();
+  const shared = await sharedPlaygroundAgent(slug, token);
+  if (!shared) notFound();
+  return shared;
 }

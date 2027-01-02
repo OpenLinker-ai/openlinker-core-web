@@ -26,6 +26,7 @@ import { SettingsSignOutButton } from "@/components/settings/sign-out-button";
 import { apiFetchAuthed } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
 
 interface MeResponse {
   user_id: string;
@@ -70,6 +71,7 @@ export default async function SettingsPage({
           lead: "Manage profile details, password, in-app alerts, and run delivery/callback entry points. Issue and revoke Agent Tokens from the Connect Agent flow or Agent Console.",
         };
 
+  const featuresPromise = getPlatformFeatures();
   let me: MeResponse | null = null;
   try {
     me = await apiFetchAuthed<MeResponse>("/api/v1/me");
@@ -78,6 +80,7 @@ export default async function SettingsPage({
     me = null;
   }
 
+  const features = await featuresPromise;
   const email = me?.email ?? session.user?.email ?? "";
   const displayName = me?.display_name || session.user?.name || email;
 
@@ -97,7 +100,7 @@ export default async function SettingsPage({
 
         {/* settings-layout 2 列 */}
         <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-          <SettingsSidebarNav active={activeTab} locale={locale} />
+          <SettingsSidebarNav active={activeTab} locale={locale} collaboration={Boolean(features.workItems)} />
 
           <div className="min-w-0">
             {activeTab === "account" ? (

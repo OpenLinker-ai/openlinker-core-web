@@ -13,6 +13,8 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
+import { sameLogin } from "@/components/collaboration/next/devices/identity";
+import { loginHeaders, revokeServerLogin } from "@/components/collaboration/next/devices/login-server";
 import { getApiBaseUrl } from "@/lib/api-root";
 
 const API_URL = getApiBaseUrl();
@@ -25,6 +27,13 @@ const AUTH_SECRET =
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: AUTH_SECRET,
   trustHost: process.env.AUTH_TRUST_HOST === "true",
+  events: {
+    async signOut(message) {
+      if ("token" in message) {
+        await revokeServerLogin(`${API_URL}/api/v1/auth/logout`, message.token?.jwt);
+      }
+    },
+  },
   providers: [
     Credentials({
       // 邮箱 + 密码登录
@@ -39,7 +48,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const res = await fetch(`${API_URL}/api/v1/auth/login`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: loginHeaders(),
+          cache: "no-store",
+          redirect: "error",
           body: JSON.stringify({ email, password }),
         });
 
@@ -96,6 +107,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       try {
         const refreshed = await refreshBackendJWT(token.jwt);
+        if (refreshed.user_id !== token.userId || !sameLogin(token.jwt, refreshed.jwt)) return null;
         token.jwt = refreshed.jwt;
         token.userId = refreshed.user_id;
         token.jwtExpiresAt = backendJWTExpiresAtMs(refreshed.jwt);
@@ -135,7 +147,8 @@ type BackendAuthResponse = {
 async function refreshBackendJWT(jwt: string): Promise<BackendAuthResponse> {
   const res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${jwt}` },
+    headers: loginHeaders(jwt),
+    redirect: "error",
     cache: "no-store",
   });
   if (!res.ok) {

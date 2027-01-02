@@ -6,12 +6,14 @@ import {
   type AvailabilityAlert,
   type NotificationPage,
 } from "@/components/inbox/inbox-center";
+import { WorkApp } from "@/components/collaboration/app";
 import { Topbar } from "@/components/layout/topbar";
 import { MyWorkspaceSwitcher } from "@/components/my/workspace-switcher";
 import { apiFetchAuthed } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n-server";
 import { getPlatformFeatures } from "@/lib/platform-features-server";
+import { collaborationMessages } from "@/messages/collaboration";
 import { agentPresenceMessages } from "@/messages/agent-presence";
 
 export async function generateMetadata() {
@@ -44,14 +46,12 @@ export default async function InboxPage() {
     items: AvailabilityAlert[];
     total: number;
     unread: number;
-  }>("/api/v1/creator/availability-alerts").catch(() => ({
-    items: [] as AvailabilityAlert[],
-    total: 0,
-    unread: 0,
-  }));
+  }>("/api/v1/creator/availability-alerts")
+    .then(page => Array.isArray(page?.items) ? page : null)
+    .catch(() => null);
   const availabilityAlerts = await availabilityAlertsPromise;
   const features = await featuresPromise;
-  const notifications = features.agentPresence
+  const notifications = features.agentPresence || features.agentSharing
     ? await apiFetchAuthed<NotificationPage>("/api/v1/notifications")
         .then((page) => (Array.isArray(page?.items) ? page : null))
         .catch(() => null)
@@ -83,12 +83,17 @@ export default async function InboxPage() {
 
         <MyWorkspaceSwitcher className="mt-6" locale={locale} />
 
+        {features.workItems && <div className="mt-8"><WorkApp locale={locale} view="inbox"/></div>}
+
         <div className="mt-8">
-          <InboxCenter
-            availabilityAlerts={availabilityAlerts.items}
+          {notifications || availabilityAlerts ? <InboxCenter
+            availabilityAlerts={availabilityAlerts?.items ?? []}
             notifications={notifications}
             locale={locale}
-          />
+          /> : <form action="/inbox" method="get" role="alert" className="cw cw-alert cw-row cw-between">
+            <span>{collaborationMessages[locale].historyUnavailable}</span>
+            <button type="submit" className="cw-button">{collaborationMessages[locale].refresh}</button>
+          </form>}
         </div>
       </main>
     </>

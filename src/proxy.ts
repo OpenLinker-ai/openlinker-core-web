@@ -12,6 +12,8 @@
 
 import { safeAuthCallback } from "@/components/auth/callback-url";
 import { auth } from "@/lib/auth";
+import { isPrivateRoute, navigationOrigin, proxySearchHeader } from "@/lib/collaboration/private-route";
+import { privacyPathname } from "@/lib/collaboration/route-path.mjs";
 import { mcpPageMethodResponse } from "@/lib/resource-sharing.mjs";
 import { shouldNoIndex } from "@/lib/public-discovery.mjs";
 import { NextResponse, type NextRequest } from "next/server";
@@ -37,11 +39,26 @@ export async function proxy(req: NextRequest) {
   if (shouldNoIndex(pathname, PROTECTED_PREFIXES)) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
+  if (isPrivateRoute(pathname)) {
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   return response;
 }
 
 async function routeRequest(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/api/v1/")) {
+    const headers = new Headers(req.headers);
+    headers.delete(proxySearchHeader);
+    const search = new URL(req.url).search;
+    if (search && isPrivateRoute(pathname)) headers.set(proxySearchHeader, search);
+    return NextResponse.next({ request: { headers } });
+  }
+  if (pathname === "/my/workbench/notify-worker.js" && !req.nextUrl.search && (req.method === "GET" || req.method === "HEAD")) {
+    return NextResponse.next();
+  }
   const methodResponse = mcpPageMethodResponse(pathname, req.method);
   if (methodResponse) return methodResponse;
   if (
@@ -54,24 +71,26 @@ async function routeRequest(req: NextRequest) {
     return NextResponse.redirect(hubCompatibilityUrl(req));
   }
 
+  const accessPath = privacyPathname(pathname);
+  const isProtected = PROTECTED_PREFIXES.some((p) => accessPath.startsWith(p));
+  const isAuthPage = AUTH_PAGES.includes(pathname);
+  if (!isProtected && !isAuthPage) {
+    return NextResponse.next();
+  }
   const session = await auth();
   const signedIn = Boolean(session?.jwt && !session.authError);
 
-  const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
-  const isAuthPage = AUTH_PAGES.includes(pathname);
-
   if (isProtected && !signedIn) {
-    const url = req.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
-    url.searchParams.set("callbackUrl", `${pathname}${req.nextUrl.search}`);
-    return NextResponse.redirect(url);
+    const url = new URL("/login", navigationOrigin(req.nextUrl.origin));
+    url.searchParams.set("callbackUrl", safeAuthCallback(`${pathname}${req.nextUrl.search}`));
+    if (accessPath === "/my/workbench/connection-callback") url.hash = "_";
+    return NextResponse.redirect(isPrivateRoute(pathname) && !url.hash ? url.href + "#" : url);
   }
 
   // A Core 401 may require signing in again even before the session expires.
   if (isAuthPage && signedIn && req.nextUrl.searchParams.get("reauth") !== "1") {
     const callback = safeAuthCallback(req.nextUrl.searchParams.get("callbackUrl") || req.nextUrl.searchParams.get("from"));
-    return NextResponse.redirect(new URL(callback, req.nextUrl.origin));
+    return NextResponse.redirect(new URL(callback, navigationOrigin(req.nextUrl.origin)));
   }
 
   return NextResponse.next();
@@ -95,8 +114,5 @@ function hubCompatibilityUrl(req: NextRequest) {
         : tab === "skills"
           ? "/hub/skills"
           : "/hub/agents";
-  const url = req.nextUrl.clone();
-  url.pathname = path;
-  url.search = "";
-  return url;
+  return new URL(path, navigationOrigin(req.nextUrl.origin));
 }

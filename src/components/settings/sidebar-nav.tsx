@@ -28,6 +28,7 @@ interface NavItem {
 const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { key: "account", label: { zh: "账户", en: "Account" }, icon: "info", href: "/settings?tab=account" },
   { key: "security", label: { zh: "安全", en: "Security" }, icon: "lock", href: "/settings?tab=security" },
+  { key: "end-access", label: { zh: "结束协作访问", en: "End collaboration access" }, icon: "lock", href: "/my/collaboration-access" },
   { key: "notifications", label: { zh: "通知能力", en: "Notifications" }, icon: "bell", href: "/settings?tab=notifications" },
   { key: "user-tokens", label: { zh: "User Token", en: "User Tokens" }, icon: "key", href: "/settings/user-tokens" },
 ];
@@ -36,13 +37,14 @@ interface Props {
   /** 当前 active 项 key（如 "account"） */
   active?: string;
   locale?: Locale;
+  collaboration: boolean;
 }
 
-export function SettingsSidebarNav({ active = "account", locale = "zh" }: Props) {
+export function SettingsSidebarNav({ active = "account", locale = "zh", collaboration }: Props) {
   return (
     <aside className="ol-panel p-4 self-start">
       <nav className="grid gap-1">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => collaboration || item.key !== "end-access").map((item) => {
           const isActive = item.key === active;
           const baseRow = cn(
             "flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-bold transition-colors",

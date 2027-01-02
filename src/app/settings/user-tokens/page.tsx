@@ -14,6 +14,7 @@ import { SettingsSignOutButton } from "@/components/settings/sign-out-button";
 import { apiFetchAuthed } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n-server";
+import { getPlatformFeatures } from "@/lib/platform-features-server";
 import { coreUserTokenMessages } from "@/messages/user-token";
 
 // 首屏判定 Token 过期用的服务端时间，随 props 传给客户端以保证水合一致。
@@ -44,6 +45,7 @@ export default async function UserTokensPage() {
 
   const locale = await getLocale();
   const copy = coreUserTokenMessages[locale];
+  const featuresPromise = getPlatformFeatures();
   const [tokenResult, agentResult] = await Promise.allSettled([
     apiFetchAuthed<UserTokenListResponse>(
       "/api/v1/user-tokens?limit=10&offset=0&sort_by=created_at&sort_dir=desc&status=active",
@@ -51,6 +53,7 @@ export default async function UserTokensPage() {
     apiFetchAuthed<AgentsPayload>("/api/v1/creator/agents?limit=50&offset=0"),
   ]);
 
+  const features = await featuresPromise;
   const list = tokenResult.status === "fulfilled"
     ? normalizeTokenList(tokenResult.value)
     : EMPTY_LIST;
@@ -87,7 +90,7 @@ export default async function UserTokensPage() {
         </section>
 
         <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-          <SettingsSidebarNav active="user-tokens" locale={locale} />
+          <SettingsSidebarNav active="user-tokens" locale={locale} collaboration={Boolean(features.workItems)} />
           <div className="min-w-0">
             <UserTokensContent
               initialItems={list.items}
